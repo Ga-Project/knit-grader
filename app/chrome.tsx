@@ -8,6 +8,7 @@ import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
+import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
 
 export function SiteHeader() {
   return (
@@ -28,7 +29,7 @@ export function SiteHeader() {
 
 interface SiteFooterProps {
   /** 表示中のページ。そのページへのリンクに aria-current="page" を付ける。 */
-  current?: "gauge" | "swatch" | "shaping" | "needles" | "privacy";
+  current?: "gauge" | "swatch" | "shaping" | "needles" | "length" | "privacy";
 }
 
 export function SiteFooter({ current }: SiteFooterProps = {}) {
@@ -72,6 +73,14 @@ export function SiteFooter({ current }: SiteFooterProps = {}) {
               aria-current={current === "needles" ? "page" : undefined}
             >
               <Words text="棒針・かぎ針の号数対応表" />
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={LENGTH_GUIDE_PATH}
+              aria-current={current === "length" ? "page" : undefined}
+            >
+              <Words text="目数・段数から仕上がり寸法を出す方法" />
             </Link>
           </li>
           <li>

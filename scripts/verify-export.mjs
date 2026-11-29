@@ -26,6 +26,10 @@
 //   /needles/
 //     - FAQPage（3〜5件）/ BreadcrumbList JSON-LD、FAQ の Q/A が本文と一致
 //     - 号数表の各行（号数・mm・太さのイメージの棒の高さ）・針の替え方の表の各行が lib/needle-guide の表と一致し、太さが号数順に増える
+//   /length/
+//     - FAQPage（4件）/ BreadcrumbList JSON-LD、FAQ の Q/A が本文と一致
+//     - 早見表の各セル（data-len）が行・列の見出しと lengthForCount の表示に一致、計算式（data-length）の数字と寸法を検算
+//     - 固定文が定義と一致し、/gauge/ ・/swatch/ ・/shaping/ ・トップへ導線がある
 //   トップ
 //     - GoatCounter タグ・SoftwareApplication JSON-LD・/gauge/ への導線
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -46,6 +50,7 @@ import {
   SWATCH_GUIDE_PATH,
 } from "../lib/swatch-guide.ts";
 import { CROCHET_HOOKS, KNITTING_NEEDLES, NEEDLE_GUIDE_PATH, SWAP_RULES, barHeightPx, mmText } from "../lib/needle-guide.ts";
+import { LENGTH_CAVEAT_TEXT, LENGTH_CHART_COUNTS, LENGTH_CHART_INTRO_TEXT, LENGTH_CHART_PER10CM, LENGTH_GUIDE_PATH, LENGTH_IDEA_TEXT, buildLengthExample, lengthParts, lengthStep } from "../lib/length-guide.ts";
 import { CHART_ROWS, CHART_TIMES, SHAPING_GUIDE_PATH, BAND_TITLE_TEXT, CAVEAT_TEXT, CHART_INTRO_TEXT, FORMULA_TIMES_LABEL, IDEA_TEXT, breakdownFormula, breakdownText, buildShapingExample, chartCellNote, chartCellText, segmentLengths, exampleIntroText, intervalText, spreadPlan, timesFaqAnswer, totalRows } from "../lib/shaping-guide.ts";
 
 const OUT_DIR = fileURLToPath(new URL("../out/", import.meta.url));
@@ -57,6 +62,7 @@ const GAUGE_URL = new URL(GAUGE_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toStrin
 const SWATCH_URL = new URL(SWATCH_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 const SHAPING_URL = new URL(SHAPING_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 const NEEDLES_URL = new URL(NEEDLE_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
+const LENGTH_URL = new URL(LENGTH_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 
 /**
  * 外部から読み込んでよいホスト（script・stylesheet・preload・iframe・img 等の読み込み系すべて）。
@@ -423,6 +429,7 @@ function checkGaugePage(rel, html) {
   if (!html.includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) fail(`${rel}: /swatch/ への導線が無い`);
   if (!html.includes(`href="${BASE_PATH}${SHAPING_GUIDE_PATH}"`)) fail(`${rel}: /shaping/ への導線が無い`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${NEEDLE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /needles/ への導線が無い（フッターのリンクだけでは足りない）`);
+  if (!html.includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: /length/ への導線が無い`);
   checkQuickChart(rel, html);
   checkMarkers(rel, html);
   checkFinishedClaims(rel, html);
@@ -491,9 +498,9 @@ function checkQuickChart(rel, html) {
  * 実例の数字（data-calc="10cmあたり,寸法"）が countForLength と、
  * 仕上がり寸法（data-len="10cmあたり,目数"）が lengthForCount の表示と一致するか。
  */
-function checkMarkers(rel, html) {
+function checkMarkers(rel, html, { needCalc = true } = {}) {
   const calc = [...html.matchAll(/<(\w+)\b[^>]*\sdata-calc="([\d.]+),([\d.]+)"[^>]*>(.*?)<\/\1>/gs)];
-  if (calc.length === 0) fail(`${rel}: 実例の計算結果（data-calc）が無い`);
+  if (needCalc && calc.length === 0) fail(`${rel}: 実例の計算結果（data-calc）が無い`);
   for (const m of calc) {
     const expected = String(countForLength(Number(m[2]), Number(m[3])));
     const shown = textOf(m[4]);
@@ -1026,6 +1033,63 @@ function checkShapingPage(rel, html) {
   if (!html.includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: /gauge/ への導線が無い`);
 }
 
+/**
+ * /length/: JSON-LD・FAQ、早見表（行・列の見出しから lengthForCount を引き直して各セルと照合）、
+ * 計算式の行（data-length）を文面の数字だけで検算（式の「÷ P × 10」と寸法が一致するか）。
+ */
+function checkLengthPage(rel, html) {
+  const text = visibleText(html);
+  const vis = flattenBody(html.replace(/<(\w+)\b[^>]*\shidden(?:=""|=hidden)?[^>]*>.*?<\/\1>/gs, "")).text.replace(/\u0001/g, "");
+  checkFaqAndCrumbs(rel, html, text, { pageUrl: LENGTH_URL, min: 4, max: 4 });
+  // 寸法の表示（data-len）だけを検査する。このページに「目数を出す」実例（data-calc）は無い
+  checkMarkers(rel, html, { needCalc: false });
+  const table = html.match(/<table[^>]*\sid="length-chart"[^>]*>(.*?)<\/table>/s)?.[1];
+  if (!table) fail(`${rel}: 早見表（#length-chart）が無い`);
+  else {
+    if (!/<caption[\s>]/.test(table)) fail(`${rel}: 早見表に caption が無い`);
+    const heads = [...(table.match(/<thead>(.*?)<\/thead>/s)?.[1] ?? "").matchAll(/<th\b([^>]*)>(.*?)<\/th>/gs)];
+    if (heads.some((h) => !/\sscope="col"/.test(h[1]))) fail(`${rel}: 早見表の列見出しに scope="col" が無い`);
+    const pers = heads.slice(1).map((h) => Number(textOf(h[2]).match(/^10cmで([\d.]+)$/)?.[1]));
+    if (pers.join(",") !== LENGTH_CHART_PER10CM.join(",")) fail(`${rel}: 早見表の列見出し「${pers.join(",")}」が定義「${LENGTH_CHART_PER10CM.join(",")}」と違う`);
+    const rows = [...(table.match(/<tbody>(.*?)<\/tbody>/s)?.[1] ?? "").matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)];
+    if (rows.map((r) => Number(textOf(r[1].match(/<th\b[^>]*>(.*?)<\/th>/s)?.[1] ?? ""))).join(",") !== LENGTH_CHART_COUNTS.join(",")) fail(`${rel}: 早見表の行見出しが定義と違う`);
+    for (const row of rows) {
+      const th = row[1].match(/<th\b([^>]*)>(.*?)<\/th>/s);
+      if (!th || !/\sscope="row"/.test(th[1])) fail(`${rel}: 早見表の行見出しに scope="row" が無い`);
+      const count = Number(textOf(th?.[2] ?? ""));
+      const cells = [...row[1].matchAll(/<td\b[^>]*\sdata-len="([\d.]+),(\d+)"[^>]*>(.*?)<\/td>/gs)];
+      if (cells.length !== pers.length) fail(`${rel}: 早見表 ${count} の行のセル数 ${cells.length}（期待 ${pers.length}）`);
+      cells.forEach((c, i) => {
+        // セルの位置が見出し（行の目数・列のゲージ）と合っていること
+        if (Number(c[1]) !== pers[i] || Number(c[2]) !== count) fail(`${rel}: 早見表 ${count} の行 ${i + 1} 列目のセルの位置（${c[1]},${c[2]}）が見出しと合わない`);
+        if (textOf(c[3]) !== finishedCm(pers[i], count)) fail(`${rel}: 早見表 ${pers[i]}/10cm×${count} が「${textOf(c[3])}」（期待 ${finishedCm(pers[i], count)}）`);
+      });
+    }
+  }
+  // 計算式の行: 文面の数字だけで検算（関数と表示が一致したまま式が誤る退行を検出する）
+  const lines = [...html.matchAll(/<p class="calc-line tabular" data-length="([\d.]+),(\d+)">(.*?)<\/p>/gs)];
+  if (lines.length < 2) fail(`${rel}: 計算式の行が ${lines.length} 本しか無い`);
+  for (const m of lines) {
+    const shown = textOf(m[3]).replace(/\s+/g, "");
+    const parsed = shown.match(/^(\d+)÷([\d.]+)×10(＝|≈)([\d.]+)cm$/);
+    if (!parsed) {
+      fail(`${rel}: 計算式の行「${shown}」が読み取れない`);
+      continue;
+    }
+    const want = lengthParts(lengthStep(Number(m[1]), Number(m[2])));
+    if (parsed[1] !== m[2] || parsed[2] !== m[1]) fail(`${rel}: 計算式「${shown}」の数字が data-length（${m[1]},${m[2]}）と合わない`);
+    if (parsed[3] !== want.relation || `${parsed[4]}cm` !== want.valueText) fail(`${rel}: 計算式「${shown}」が計算結果「${want.relation}${want.valueText}」と違う`);
+  }
+  const ex = buildLengthExample();
+  if (!html.includes(`data-length="${ex.width.per10cm},${ex.width.count}"`) || !html.includes(`data-length="${ex.length.per10cm},${ex.length.count}"`)) fail(`${rel}: 実例の計算式が関数の入力と一致しない`);
+  for (const [name, want] of [["考え方の段落", LENGTH_IDEA_TEXT], ["目安の断り書き", LENGTH_CAVEAT_TEXT], ["早見表の説明", LENGTH_CHART_INTRO_TEXT]]) {
+    if (!vis.includes(want)) fail(`${rel}: ${name}が定義した文と一致しない`);
+  }
+  for (const [path, label] of [[GAUGE_GUIDE_PATH, "/gauge/"], [SWATCH_GUIDE_PATH, "/swatch/"], [SHAPING_GUIDE_PATH, "/shaping/"], ["/", "トップ"]]) {
+    if (!html.includes(`href="${BASE_PATH}${path}"`)) fail(`${rel}: ${label} への導線が無い`);
+  }
+}
+
 function checkTopPage(rel, html) {
   if (!html.includes(`https://${GOATCOUNTER_CODE}.goatcounter.com/count`)) {
     fail(`${rel}: GoatCounter のカウント先（${GOATCOUNTER_CODE}）が無い`);
@@ -1135,6 +1199,7 @@ function main() {
   if (!locs.includes(SWATCH_URL)) fail(`sitemap.xml: ${SWATCH_URL} が無い`);
   if (!locs.includes(SHAPING_URL)) fail(`sitemap.xml: ${SHAPING_URL} が無い`);
   if (!locs.includes(NEEDLES_URL)) fail(`sitemap.xml: ${NEEDLES_URL} が無い`);
+  if (!locs.includes(LENGTH_URL)) fail(`sitemap.xml: ${LENGTH_URL} が無い`);
   if (new Set(locs).size !== locs.length) fail("sitemap.xml: URL が重複している");
 
   for (const rel of files) {
@@ -1146,7 +1211,7 @@ function main() {
     checkNoPaidTerms(rel, html);
     checkPhraseBoundaries(rel, html);
     const flat = flattenBody(html);
-    if (checkCoreWordInvariant(rel, html, flat) === 0 && /(^|\/)(swatch|gauge|shaping|needles)\//.test(rel)) fail(`${rel}: 核語の塊（nowrap core）が 1 つも無い`);
+    if (checkCoreWordInvariant(rel, html, flat) === 0 && /(^|\/)(swatch|gauge|shaping|needles|length)\//.test(rel)) fail(`${rel}: 核語の塊（nowrap core）が 1 つも無い`);
     checkFlexChildren(rel, flat.root, FLEX_SELECTORS);
     for (const t of flat.inlineFlex) fail(`${rel}: インライン style の display が flex/grid 系（検査が追えない。class と CSS の規則にすること）: ${t}`);
   }
@@ -1181,6 +1246,9 @@ function main() {
   const needles = byUrl.get(NEEDLES_URL);
   if (needles) checkNeedlesPage(needles, readFileSync(join(OUT_DIR, needles), "utf8"));
   else fail(`${NEEDLES_URL} のページが out/ に無い`);
+  const length = byUrl.get(LENGTH_URL);
+  if (length) checkLengthPage(length, readFileSync(join(OUT_DIR, length), "utf8"));
+  else fail(`${LENGTH_URL} のページが out/ に無い`);
   const top = byUrl.get(SITE_URL);
   if (top) checkTopPage(top, readFileSync(join(OUT_DIR, top), "utf8"));
   else fail("トップの index.html が無い");

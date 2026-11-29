@@ -29,6 +29,7 @@ import {
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
+import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
 import { QuickChart } from "./QuickChart";
 
 const PAGE_NAME = "ゲージから目数・段数を出す方法";
@@ -185,6 +186,11 @@ export default function GaugeGuide() {
             <p className="faq__more">
               <Link href={SHAPING_GUIDE_PATH}>
                 <Words text="増し目・減らし目の間隔の出し方（何段ごとに何回）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={LENGTH_GUIDE_PATH}>
+                <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
               </Link>
             </p>
           </div>
