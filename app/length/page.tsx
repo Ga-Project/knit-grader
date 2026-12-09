@@ -20,7 +20,6 @@ import {
   buildLengthChart,
   buildLengthExample,
   buildLengthFaqs,
-  lengthCellText,
   lengthParts,
   lengthStep,
 } from "@/lib/length-guide";
@@ -78,18 +77,15 @@ function LengthLine({ step }: { step: LengthStep }) {
  * 文字の大きさは数字の桁数（--n）から決める（単位まで数えると狭い画面で大きすぎて途中で折り返す）。
  */
 function ResultCm({ per10cm, count }: { per10cm: number; count: number }) {
-  const text = lengthCellText(lengthStep(per10cm, count));
-  const m = text.match(/^(約)?([\d.]+)cm$/);
-  if (!m) throw new Error(`寸法の表示を数字と単位に分けられない: ${text}`);
-  const approx = m[1];
-  const num = m[2] ?? "";
+  const step = lengthStep(per10cm, count);
+  const num = step.tenthsText;
   return (
     <div
       className="result-figure__num"
       data-len={`${per10cm},${count}`}
       style={{ "--n": num.length } as CSSProperties}
     >
-      {approx ? <span className="result-figure__unit result-figure__unit--pre">{approx}</span> : null}
+      {step.approx ? <span className="result-figure__unit result-figure__unit--pre">約</span> : null}
       {num}
       <span className="result-figure__unit">cm</span>
     </div>

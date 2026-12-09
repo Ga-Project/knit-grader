@@ -227,6 +227,8 @@
      1 枠の幅 ≒ 50vw − 92px（余白・枠・単位ぶんを引く。1 桁 ≒ 0.64em）。820px 以下は 1 列の下に 2 列、
      821px 以上はツール入力欄（360px）が左に付くので 50vw − 280px */
   --n: 3;
+  /* clamp() を解釈しない古いブラウザ（Chrome 79 未満など）向けの固定値。解釈できるブラウザでは次の行が上書きする */
+  font-size: 2rem;
   font-size: clamp(1.1rem, calc((50vw - 92px) / (0.64 * var(--n))), 3.4rem);
   overflow-wrap: anywhere;
   font-weight: var(--fw-black);
@@ -1132,7 +1134,7 @@ body {
 #length-chart {
   table-layout: fixed;
   width: 100%;
-  min-width: 36rem;
+  min-width: 40rem;
 }
 #length-chart th,
 #length-chart td {

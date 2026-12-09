@@ -231,20 +231,22 @@ export function countForLength(per10cm: number, lengthCm: number): number {
 }
 
 /**
- * 10cm あたりの目数(または段数)と、実際に編む目数(または段数)から、仕上がる寸法(cm)を求める。
- * countForLength の逆算。ゲージが違うまま同じ目数で編んだときの仕上がりを示すのに使う。
- * per10cm は 0 より大きいこと（ゲージは 1 以上）。
+ * 仕上がる寸法(cm) = count × 10 ÷ per10cm を分数のまま返す（丸め・「＝」「約」の判定用）。
+ * 前提: per10cm は正の有限値、count は有限値（呼び出し側で確かめる。0 なら BigInt の 0 除算で例外）。
  */
-/** 仕上がる寸法(cm)を分数のまま返す（丸め・「＝」「約」の判定用。per10cm は正の有限値）。 */
 export function lengthFrac(per10cm: number, count: number): Frac {
   const f = fracDiv(fracFromNumber(count), fracFromNumber(per10cm));
   return { n: f.n * 10n, d: f.d };
 }
 
+/**
+ * 10cm あたりの目数(または段数)と、実際に編む目数(または段数)から、仕上がる寸法(cm)を求める。
+ * countForLength の逆算。ゲージが違うまま同じ目数で編んだときの仕上がりを示すのに使う。
+ * per10cm は 0 より大きいこと（ゲージは 1 以上）。
+ */
 export function lengthForCount(per10cm: number, count: number): number {
   if (!(per10cm > 0) || !Number.isFinite(per10cm) || !Number.isFinite(count)) return (count / per10cm) * 10;
-  const f = fracDiv(fracFromNumber(count), fracFromNumber(per10cm));
-  return fracToNumber({ n: f.n * 10n, d: f.d });
+  return fracToNumber(lengthFrac(per10cm, count));
 }
 
 /** ゲージと仕上がり寸法から、目数・段数を同時に求める。 */

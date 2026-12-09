@@ -427,8 +427,8 @@ function checkGaugePage(rel, html) {
   if (eq.found < 2) fail(`${rel}: 本文の計算式が ${eq.found} 件しか見つからない`);
   for (const e of eq.errors) fail(`${rel}: 計算式の食い違い ${e}`);
 
-  if (!html.includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) fail(`${rel}: /swatch/ への導線が無い`);
-  if (!html.includes(`href="${BASE_PATH}${SHAPING_GUIDE_PATH}"`)) fail(`${rel}: /shaping/ への導線が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /swatch/ への導線が無い（フッターのリンクだけでは足りない）`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${SHAPING_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /shaping/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${NEEDLE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /needles/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
   checkQuickChart(rel, html);
@@ -910,9 +910,9 @@ function checkSwatchPage(rel, html) {
     const out = idsOfTag("div").find((a) => a["data-testid"] === `${id}-result`);
     if (!out || !hasClass(out, "is-empty")) fail(`${rel}: 換算部品 ${id} の空状態が描画されていない`);
   }
-  if (!html.includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: /gauge/ への導線が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
-  if (!html.includes(`href="${BASE_PATH}/"`)) fail(`${rel}: トップへの導線が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}/"`)) fail(`${rel}: 本文（main）にトップへの導線が無い（ヘッダーのロゴだけでは足りない）`);
   checkInputs(rel, html, ["sw-st-count", "sw-st-length", "sw-row-count", "sw-row-length"]);
   checkBigIntNote(rel, html);
 }
@@ -1032,7 +1032,7 @@ function checkShapingPage(rel, html) {
   if (!idea || Number(idea[2]) !== Number(idea[1]) * 2) fail(`${rel}: 考え方の段落の「両端で◯目ずつなら1回に◯目」が整合しない`);
   const faqAnswers = [...html.matchAll(/"acceptedAnswer":\{"@type":"Answer","text":"(.*?)"\}/g)].map((m) => m[1]);
   if (!faqAnswers.some((a) => a.includes(timesFaqAnswer(ex)))) fail(`${rel}: FAQ の回数の回答が関数の出力と一致しない`);
-  if (!html.includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: /gauge/ への導線が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
 }
 
@@ -1082,7 +1082,6 @@ function checkLengthPage(rel, html) {
       fail(`${rel}: 計算式の行「${shown}」が読み取れない`);
       continue;
     }
-    const want = lengthParts(lengthStep(Number(m[1]), Number(m[2])));
     // 関数を通さない検算: exact-check の BigInt 演算（grading.ts とコードを共有しない）で式の数字から寸法を出し、記号と値を照合する
     const exact = exactLengthForCount(parsed[2], parsed[1]);
     if (exact === null) fail(`${rel}: 計算式「${shown}」の数字を検算できない`);
@@ -1091,6 +1090,13 @@ function checkLengthPage(rel, html) {
       if (parsed[4] !== exact.tenths) fail(`${rel}: 計算式「${shown}」の寸法が検算（${exact.tenths}cm）と合わない`);
     }
     if (parsed[1] !== m[2] || parsed[2] !== m[1]) fail(`${rel}: 計算式「${shown}」の数字が data-length（${m[1]},${m[2]}）と合わない`);
+    const perN = Number(m[1]);
+    const countN = Number(m[2]);
+    if (!(Number.isFinite(perN) && perN > 0 && Number.isInteger(countN) && countN >= 0)) {
+      fail(`${rel}: 計算式の行の data-length（${m[1]},${m[2]}）が正しい数でない`);
+      continue;
+    }
+    const want = lengthParts(lengthStep(perN, countN));
     if (parsed[3] !== want.relation || `${parsed[4]}cm` !== want.valueText) fail(`${rel}: 計算式「${shown}」が計算結果「${want.relation}${want.valueText}」と違う`);
   }
   // 本文・FAQ を含む表示中の全テキストの寸法の式を、別実装で検算する（手書きの式が混ざっても落とす）
@@ -1119,11 +1125,11 @@ function checkTopPage(rel, html) {
   }
   checkInputs(rel, html, ["g-st", "g-row", "w", "l"]);
   checkBigIntNote(rel, html);
-  if (!html.includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) {
-    fail(`${rel}: /gauge/ への導線（href="${BASE_PATH}${GAUGE_GUIDE_PATH}"）が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) {
+    fail(`${rel}: 本文（main）に /gauge/ への導線（href="${BASE_PATH}${GAUGE_GUIDE_PATH}"）が無い（フッターのリンクだけでは足りない）`);
   }
-  if (!html.includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) {
-    fail(`${rel}: /swatch/ への導線（href="${BASE_PATH}${SWATCH_GUIDE_PATH}"）が無い`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) {
+    fail(`${rel}: 本文（main）に /swatch/ への導線（href="${BASE_PATH}${SWATCH_GUIDE_PATH}"）が無い（フッターのリンクだけでは足りない）`);
   }
 }
 
@@ -1223,6 +1229,8 @@ function main() {
   for (const rel of files) {
     const html = readFileSync(join(OUT_DIR, rel), "utf8");
     checkCommon(rel, html);
+    // 寸法の式（「…÷…×10＝…cm」）は目数の式の検査から外しているので、どのページに書かれても別実装で検算する
+    for (const e of findLengthEquationErrors(visibleText(html)).errors) fail(`${rel}: 寸法の式の誤り: ${e}`);
     if (!/(^|[\\/])404(\.html|[\\/]index\.html)$/.test(rel) && !elementInner(html, "footer").includes(`href="${BASE_PATH}${NEEDLE_GUIDE_PATH}"`)) {
       fail(`${rel}: フッター（footer）に /needles/ への導線が無い`);
     }

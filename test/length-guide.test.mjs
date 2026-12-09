@@ -93,6 +93,12 @@ test("findLengthEquationErrors: 値・記号の誤りを検出し、目数の式
   assert.equal(findLengthEquationErrors("88÷22×10≈40cm").errors.length, 1);
   assert.equal(findLengthEquationErrors("80÷21.5×10≈37.3cm").errors.length, 1);
   assert.equal(findLengthEquationErrors("48÷10×22＝105.6").found, 0);
+  // 数字の途中から一致させない（「1.88」の「88」だけを読んで正しい式として通さない）
+  assert.equal(findLengthEquationErrors("1.88÷22×10＝40cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors("目数は188÷22×10≈85.5cm").errors.length, 0);
+  // 目数の式の検査から外した形でも、寸法の式としては誤りを検出する（他ページに書かれた場合）
+  assert.equal(findEquationErrors("40÷10×10＝4cm").found, 0);
+  assert.equal(findLengthEquationErrors("40÷10×10＝4cm").errors.length, 1);
 });
 
 test("exactLengthForCount: 全探索で表示（lengthStep）と一致する", () => {
