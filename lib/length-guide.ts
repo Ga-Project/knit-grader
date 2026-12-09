@@ -1,11 +1,10 @@
 // 「目数・段数から仕上がり寸法（cm）を出す方法」ページ（/length/）に載せる数字と文言を作る純関数群。
 //
-// 本文の実例・早見表・FAQ の数字は、すべて grading.ts の lengthForCount（ツールと同じ計算）から導出する。
+// 本文の実例・早見表・FAQ の数字は、すべて grading.ts の lengthFrac（lengthForCount と同じ分数の計算）から導出し、丸めは分数のまま行う。
 // 本文に手書きの数値を置かない。「＝」「≈」「約」の言い切りも入力値からではなく計算結果から決める。
 // FAQ は本文表示と構造化データ（FAQPage）の両方をこの1つの配列から作る。
 
-import { lengthForCount } from "./grading.ts";
-import { formatCm, formatDecimal, isApprox } from "./calc-text.ts";
+import { formatScaled, fracIsInteger, fracRoundTenths, fracToNumber, lengthFrac } from "./grading.ts";
 import type { FaqItem } from "./json-ld.ts";
 
 /** サイト内でのガイドページのパス（trailingSlash:true に合わせ末尾スラッシュ）。 */
@@ -20,12 +19,25 @@ export interface LengthStep {
   per10cm: number;
   /** 編む目数（または段数） */
   count: number;
-  /** 仕上がり寸法(cm)。表示は lengthParts / formatCm（丸めたら「約」） */
+  /** 仕上がり寸法(cm)の近似値（並べ替え・比較用。表示や「＝」「約」の判定には使わない） */
   cm: number;
+  /** 小数第1位へ四捨五入した寸法の表示（「40」「37.2」）。分数のまま整数演算で丸める */
+  tenthsText: string;
+  /** 小数第1位で言い切れず、丸めた表示か */
+  approx: boolean;
 }
 
 export function lengthStep(per10cm: number, count: number): LengthStep {
-  return { per10cm, count, cm: lengthForCount(per10cm, count) };
+  if (!Number.isFinite(per10cm) || per10cm <= 0) throw new RangeError(`10cmあたりの値は正の有限値: ${per10cm}`);
+  if (!Number.isInteger(count) || count < 0) throw new RangeError(`目数・段数は0以上の整数: ${count}`);
+  const f = lengthFrac(per10cm, count);
+  return {
+    per10cm,
+    count,
+    cm: fracToNumber(f),
+    tenthsText: formatScaled(fracRoundTenths(f), 1),
+    approx: !fracIsInteger({ n: f.n * 10n, d: f.d }),
+  };
 }
 
 export interface LengthParts {
@@ -40,8 +52,8 @@ export interface LengthParts {
 export function lengthParts(step: LengthStep): LengthParts {
   return {
     expression: `${String(step.count)} ÷ ${String(step.per10cm)} × 10`,
-    relation: isApprox(step.cm) ? "≈" : "＝",
-    valueText: `${formatDecimal(step.cm)}cm`,
+    relation: step.approx ? "≈" : "＝",
+    valueText: `${step.tenthsText}cm`,
   };
 }
 
@@ -104,7 +116,7 @@ export function buildLengthChart(
 
 /** 早見表のセルの表示（丸めたときは「約」）。 */
 export function lengthCellText(step: LengthStep): string {
-  return formatCm(step.cm);
+  return `${step.approx ? "約" : ""}${step.tenthsText}cm`;
 }
 
 // ---------------------------------------------------------------------------
@@ -146,7 +158,7 @@ export function buildLengthFaqs(): FaqItem[] {
       a:
         "同じ計算です。小数のまま割ってください。" +
         `たとえば10cmあたり${decimal.per10cm}目で${decimal.count}目なら、${lengthSentence(decimal)}です。` +
-        `割り切れないときは小数第1位に四捨五入し、${formatCm(decimal.cm)}のように「約」を付けて読んでください。`,
+        `割り切れないときは小数第1位に四捨五入し、${lengthCellText(decimal)}のように「約」を付けて読んでください。`,
     },
     {
       q: "計算した寸法と、実際に測った寸法がずれるのはなぜですか？",

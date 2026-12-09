@@ -4,6 +4,7 @@
 // 和文の段落は1つの文字列で書く（JSX の改行が和文の間に半角スペースとして入るのを防ぐ）。
 // 内部リンクは next/link（basePath 配信でサブパスを自動付与）。
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { SiteHeader, SiteFooter } from "../chrome";
 import { Words } from "../Words";
@@ -19,10 +20,11 @@ import {
   buildLengthChart,
   buildLengthExample,
   buildLengthFaqs,
+  lengthCellText,
   lengthParts,
+  lengthStep,
 } from "@/lib/length-guide";
 import type { LengthStep } from "@/lib/length-guide";
-import { finishedCm } from "@/lib/calc-text";
 import {
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
@@ -31,6 +33,7 @@ import {
 import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
+import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
 import { LengthChart } from "./LengthChart";
 
 const PAGE_NAME = "目数・段数から仕上がり寸法を出す方法";
@@ -62,8 +65,34 @@ function LengthLine({ step }: { step: LengthStep }) {
   return (
     <p className="calc-line tabular" data-length={`${step.per10cm},${step.count}`}>
       <span className="nowrap">{p.expression}</span>{" "}
-      <span className="nowrap">{`${p.relation} ${p.valueText}`}</span>
+      <span className="nowrap">
+        {`${p.relation} `}
+        <b>{p.valueText.replace(/cm$/, "")}</b>cm
+      </span>
     </p>
+  );
+}
+
+/**
+ * 結果カードの寸法。/gauge/ の結果カードと同じく数字だけを大きくし、「約」「cm」は小さい単位として分ける。
+ * 文字の大きさは数字の桁数（--n）から決める（単位まで数えると狭い画面で大きすぎて途中で折り返す）。
+ */
+function ResultCm({ per10cm, count }: { per10cm: number; count: number }) {
+  const text = lengthCellText(lengthStep(per10cm, count));
+  const m = text.match(/^(約)?([\d.]+)cm$/);
+  if (!m) throw new Error(`寸法の表示を数字と単位に分けられない: ${text}`);
+  const approx = m[1];
+  const num = m[2] ?? "";
+  return (
+    <div
+      className="result-figure__num"
+      data-len={`${per10cm},${count}`}
+      style={{ "--n": num.length } as CSSProperties}
+    >
+      {approx ? <span className="result-figure__unit result-figure__unit--pre">{approx}</span> : null}
+      {num}
+      <span className="result-figure__unit">cm</span>
+    </div>
   );
 }
 
@@ -124,7 +153,7 @@ export default function LengthGuide() {
               <Phrased text={PAGE_NAME} />
             </h1>
             <p className="hero-lead">
-              <Phrased text="作り目の目数や編んだ段数が、ゲージで何cmになるかを逆算できます。計算式と実例、早見表をまとめました。" />
+              <Phrased text="作り目の目数や段数から、仕上がりが何cmになるかをゲージで逆算できます。計算式と実例、早見表をまとめました。" />
             </p>
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/">
@@ -161,6 +190,11 @@ export default function LengthGuide() {
                 <Words text="増し目・減らし目の間隔の出し方（何段ごとに何回）" />
               </Link>
             </p>
+            <p className="faq__more">
+              <Link href={NEEDLE_GUIDE_PATH}>
+                <Words text="棒針・かぎ針の号数対応表（号数とミリ数）" />
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -188,15 +222,11 @@ export default function LengthGuide() {
             <div className="result-pair guide-result">
               <div className="result-figure">
                 <div className="result-figure__label">幅</div>
-                <div className="result-figure__num" data-len={`${ex.width.per10cm},${ex.width.count}`}>
-                  {finishedCm(ex.width.per10cm, ex.width.count)}
-                </div>
+                <ResultCm per10cm={ex.width.per10cm} count={ex.width.count} />
               </div>
               <div className="result-figure">
                 <div className="result-figure__label">丈</div>
-                <div className="result-figure__num" data-len={`${ex.length.per10cm},${ex.length.count}`}>
-                  {finishedCm(ex.length.per10cm, ex.length.count)}
-                </div>
+                <ResultCm per10cm={ex.length.per10cm} count={ex.length.count} />
               </div>
             </div>
           </div>

@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { countForLength } from "../lib/grading.ts";
-import { formatCm, findEquationErrors } from "../lib/calc-text.ts";
+import { formatCm, findEquationErrors, findLengthEquationErrors } from "../lib/calc-text.ts";
+import { exactLengthForCount } from "../lib/exact-check.ts";
 import {
   LENGTH_CAVEAT_TEXT,
   LENGTH_CHART_COUNTS,
@@ -58,7 +59,7 @@ test("lengthStep / formatCm: ゲージ10〜40（0.25刻み）× 目数1〜300 �
     for (let count = 1; count <= 300; count += 1) {
       const step = lengthStep(p4 / 4, count);
       const want = expectedDisplay(perText, count);
-      assert.equal(formatCm(step.cm), want.cm, `${perText}/${count}`);
+      assert.equal(lengthCellText(step), want.cm, `${perText}/${count}`);
       const parts = lengthParts(step);
       assert.equal(parts.relation, want.relation, `${perText}/${count}`);
       assert.equal(parts.valueText, want.value, `${perText}/${count}`);
@@ -73,9 +74,35 @@ test("lengthSentence: 空白なしで、割り切れれば＝、丸めれば≈�
   assert.equal(lengthSentence(lengthStep(22, 88)), "88÷22×10＝40cm");
   assert.equal(lengthSentence(lengthStep(21.5, 80)), "80÷21.5×10≈37.2cm");
   assert.equal(lengthSentence(lengthStep(30, 100)), "100÷30×10≈33.3cm");
-  for (let per = 14; per <= 40; per += 1) {
+  for (let per = 1; per <= 40; per += 1) {
     for (let count = 1; count <= 200; count += 1) {
-      assert.equal(findEquationErrors(lengthSentence(lengthStep(per, count))).found, 0);
+      const sentence = lengthSentence(lengthStep(per, count));
+      assert.equal(findEquationErrors(sentence).found, 0, sentence);
+      // 寸法の式の検査（別実装）では1本として拾われ、誤りは無い
+      assert.deepEqual(findLengthEquationErrors(sentence), { found: 1, errors: [] }, sentence);
+    }
+  }
+  // ゲージ10は「100÷10×10＝100cm」で、目数の式の書式にも当てはまる形。目数の式としては読まない
+  assert.equal(findEquationErrors("100÷10×10＝100cm").found, 0);
+});
+
+test("findLengthEquationErrors: 値・記号の誤りを検出し、目数の式は拾わない", () => {
+  assert.deepEqual(findLengthEquationErrors("88÷22×10＝40cm と 80÷21.5×10≈37.2cm"), { found: 2, errors: [] });
+  assert.equal(findLengthEquationErrors("88÷22×10＝41cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors("80÷21.5×10＝37.2cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors("88÷22×10≈40cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors("80÷21.5×10≈37.3cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors("48÷10×22＝105.6").found, 0);
+});
+
+test("exactLengthForCount: 全探索で表示（lengthStep）と一致する", () => {
+  for (let p4 = 4; p4 <= 160; p4 += 1) {
+    const perText = String(p4 / 4);
+    for (let count = 0; count <= 300; count += 7) {
+      const step = lengthStep(p4 / 4, count);
+      const want = exactLengthForCount(perText, String(count));
+      assert.equal(step.tenthsText, want.tenths, `${perText}/${count}`);
+      assert.equal(step.approx, !want.isTenth, `${perText}/${count}`);
     }
   }
 });
@@ -95,8 +122,18 @@ test("実例: 幅・丈とも別実装の厳密値と一致し、例として意
   for (const [step, per] of [[ex.width, ex.gauge.stitches], [ex.length, ex.gauge.rows]]) {
     assert.equal(step.per10cm, per);
     const want = expectedDisplay(String(per), step.count);
-    assert.equal(formatCm(step.cm), want.cm);
+    assert.equal(lengthCellText(step), want.cm);
     assert.equal(want.relation, "＝");
+    assert.equal(lengthParts(step).relation, "＝");
+  }
+});
+
+test("lengthStep: ゲージが0・負・非有限、目数が負・小数なら例外（NaNcm を出さない）", () => {
+  for (const per of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => lengthStep(per, 88), RangeError);
+  }
+  for (const count of [-1, 1.5, Number.NaN]) {
+    assert.throws(() => lengthStep(22, count), RangeError);
   }
 });
 

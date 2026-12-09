@@ -17,7 +17,7 @@ import {
   roundToTenths,
 } from "./grading.ts";
 import { allMatches } from "./regex-util.ts";
-import { exactCountInteger, matchCountDisplay, roundDecimalToInteger } from "./exact-check.ts";
+import { exactCountInteger, exactLengthForCount, matchCountDisplay, roundDecimalToInteger } from "./exact-check.ts";
 
 /** 小数第 1 位へ四捨五入（厳密。1.15 → 1.2、6.25 → 6.3）。grading.ts の整数演算を通す。 */
 function round1(value: number): number {
@@ -139,6 +139,8 @@ export function finishedCm(per10cm: number, count: number): string {
  *   その後に「を四捨五入して<整数>」または「→四捨五入して<整数>」が続いてもよい。
  * 数値は半角数字と小数点のみ（全角数字・桁区切り・「×」以外の乗算記号は対象外）。
  * これ以外の書き方で計算式を本文に書くと検査を素通りするので、書式を増やすときはここも増やすこと。
+ * 寸法を出す式（LENGTH_EQUATION「<目数>÷<10cmあたり>×10(＝|≈)<寸法>cm」）は findLengthEquationErrors が受け持ち、
+ * ここでは先に取り除いてから探す（「100÷10×10＝100cm」を目数の式と読み違えないため）。
  */
 const EQUATION =
   /(\d+(?:\.\d+)?)÷10×(\d+(?:\.\d+)?)(＝|≈)(\d+(?:\.\d+)?)(?:(?:を|→)四捨五入して(\d+))?/g;
@@ -154,7 +156,7 @@ const EQUATION =
  *   四捨五入なし … 割り切れて、表示値が目数そのもの
  */
 export function findEquationErrors(text: string): { found: number; errors: string[] } {
-  const normalized = text.replace(/\s+/g, "");
+  const normalized = text.replace(/\s+/g, "").replace(LENGTH_EQUATION, "\u0000");
   const errors: string[] = [];
   let found = 0;
   for (const m of allMatches(EQUATION, normalized)) {
@@ -190,6 +192,38 @@ export function findEquationErrors(text: string): { found: number; errors: strin
       if (roundedTo !== undefined) errors.push(`${whole}: 割り切れるのに四捨五入と書いている`);
       if (value !== integer.integer) errors.push(`${whole}: 値は ${integer.integer}`);
     }
+  }
+  return { found, errors };
+}
+
+/**
+ * 寸法を出す式の書式（空白は無視して照合する）: 「<目数>÷<10cmあたり>×10(＝|≈)<寸法>cm」。
+ * 目数は整数、10cmあたりと寸法は半角の 10 進数。これ以外の書き方は検査を素通りするので、書式を増やすときはここも増やすこと。
+ */
+const LENGTH_EQUATION = /(\d+)÷(\d+(?:\.\d+)?)×10(＝|≈)(\d+(?:\.\d+)?)cm/g;
+
+/**
+ * 本文中の寸法の式をすべて探し、計算結果と食い違う主張を返す。期待値は lib/exact-check.ts の
+ * exactLengthForCount（10 進文字列の BigInt 演算。表示を作る grading.ts とコードを共有しない）で求める:
+ *   ＝ … 小数第1位で割り切れ、表示値がその値
+ *   ≈ … 割り切れず、表示値が小数第1位への四捨五入
+ */
+export function findLengthEquationErrors(text: string): { found: number; errors: string[] } {
+  const normalized = text.replace(/\s+/g, "");
+  const errors: string[] = [];
+  let found = 0;
+  for (const m of allMatches(LENGTH_EQUATION, normalized)) {
+    found += 1;
+    const [whole, count, per, relation, value] = m;
+    if (count === undefined || per === undefined || value === undefined) continue;
+    const want = exactLengthForCount(per, count);
+    if (want === null) {
+      errors.push(`${whole}: 照合できない数値`);
+      continue;
+    }
+    if (relation === "＝" && !want.isTenth) errors.push(`${whole}: 「＝」だが割り切れない（≈${want.tenths}cm）`);
+    if (relation === "≈" && want.isTenth) errors.push(`${whole}: 「≈」だが割り切れる（＝${want.tenths}cm）`);
+    if (value !== want.tenths) errors.push(`${whole}: 寸法は ${want.tenths}cm`);
   }
   return { found, errors };
 }

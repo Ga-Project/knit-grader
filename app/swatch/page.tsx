@@ -10,6 +10,7 @@ import { Phrased } from "../Phrased";
 import { SITE_URL } from "../config";
 import { absoluteUrl, pageMetadata } from "../seo";
 import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
+import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
 import {
   SWATCH_GUIDE_PATH,
   buildSwatchExample,
@@ -196,6 +197,11 @@ export default function SwatchGuide() {
             <p className="faq__more">
               <Link href={GAUGE_GUIDE_PATH}>
                 <Words text="ゲージから目数・段数を出す方法（計算式と早見表）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={LENGTH_GUIDE_PATH}>
+                <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
               </Link>
             </p>
           </div>

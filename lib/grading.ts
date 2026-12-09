@@ -235,6 +235,12 @@ export function countForLength(per10cm: number, lengthCm: number): number {
  * countForLength の逆算。ゲージが違うまま同じ目数で編んだときの仕上がりを示すのに使う。
  * per10cm は 0 より大きいこと（ゲージは 1 以上）。
  */
+/** 仕上がる寸法(cm)を分数のまま返す（丸め・「＝」「約」の判定用。per10cm は正の有限値）。 */
+export function lengthFrac(per10cm: number, count: number): Frac {
+  const f = fracDiv(fracFromNumber(count), fracFromNumber(per10cm));
+  return { n: f.n * 10n, d: f.d };
+}
+
 export function lengthForCount(per10cm: number, count: number): number {
   if (!(per10cm > 0) || !Number.isFinite(per10cm) || !Number.isFinite(count)) return (count / per10cm) * 10;
   const f = fracDiv(fracFromNumber(count), fracFromNumber(per10cm));

@@ -121,3 +121,20 @@ export function roundDecimalToInteger(text: string): string | null {
   if (v === null) return null;
   return String(divRound(v.int, pow10(v.scale)));
 }
+
+/**
+ * 目数・段数 countText と 10cm あたり perText から、寸法(cm) = count × 10 ÷ per を厳密に求める（/length/ の検査用）。
+ * tenths は小数第 1 位へ四捨五入した値（「40」「37.2」）、isTenth は小数第 1 位で過不足なく表せるか。
+ */
+export function exactLengthForCount(perText: string, countText: string): { tenths: string; isTenth: boolean } | null {
+  const p = parseDecimal(perText);
+  const c = parseDecimal(countText);
+  if (p === null || c === null || p.int === 0n) return null;
+  // 値 = (c.int × 10 × 10^p.scale) ÷ (p.int × 10^c.scale)
+  const num = c.int * 10n * pow10(p.scale);
+  const den = p.int * pow10(c.scale);
+  const tenthsInt = divRound(num * 10n, den);
+  const whole = tenthsInt / 10n;
+  const digit = tenthsInt % 10n;
+  return { tenths: digit === 0n ? String(whole) : `${whole}.${digit}`, isTenth: (num * 10n) % den === 0n };
+}

@@ -245,6 +245,10 @@
   margin-left: 0.15em;
   font-weight: var(--fw-semibold);
 }
+.result-figure__unit--pre {
+  margin-left: 0;
+  margin-right: 0.15em;
+}
 .result-figure.is-empty .result-figure__num {
   color: var(--text-dim);
 }
@@ -1123,6 +1127,17 @@ body {
 #shaping-chart {
   table-layout: fixed;
   min-width: 42rem;
+}
+/* /length/ の早見表: PC では枠の幅に収め（列幅を均等に割る）、狭い画面では最小幅を保って枠の中で横スクロールする */
+#length-chart {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 36rem;
+}
+#length-chart th,
+#length-chart td {
+  padding-left: var(--sp-2);
+  padding-right: var(--sp-2);
 }
 #shaping-chart .spread-cell__main {
   display: block;
