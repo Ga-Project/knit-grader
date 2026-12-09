@@ -156,7 +156,7 @@ const EQUATION =
  *   四捨五入なし … 割り切れて、表示値が目数そのもの
  */
 export function findEquationErrors(text: string): { found: number; errors: string[] } {
-  const normalized = text.replace(/\s+/g, "").replace(LENGTH_EQUATION, "$1\u0000");
+  const normalized = text.replace(/\s+/g, "").replace(LENGTH_EQUATION, "\u0000");
   const errors: string[] = [];
   let found = 0;
   for (const m of allMatches(EQUATION, normalized)) {
@@ -200,9 +200,10 @@ export function findEquationErrors(text: string): { found: number; errors: strin
  * 寸法を出す式の書式（空白は無視して照合する）: 「<目数>÷<10cmあたり>×10(＝|≈)<寸法>cm」。
  * 目数は整数、10cmあたりと寸法は半角の 10 進数。これ以外の書き方は検査を素通りするので、書式を増やすときはここも増やすこと。
  */
-// 左端は行頭か数字・小数点以外（「1.88÷22×10」の途中「88÷22×10」から一致させない）。
-// 後読み (?<!…) は古い Safari で構文エラーになるので使わず、境界の1文字をグループ1で取る。
-const LENGTH_EQUATION = /(^|[^\d.])(\d+(?:\.\d+)?)÷(\d+(?:\.\d+)?)×10(＝|≈)(\d+(?:\.\d+)?)cm/g;
+// 目数は小数も含めて読む。左から探すので「1.88÷22×10」は「1.88」全体を目数として読み（整数でないので誤り）、
+// 途中の「88」から一致することは無い。境界の文字は一致に含めない（含めると、直前の式の「cm」に続く式を取りこぼす）。
+// 一致の直前が小数点（「.88÷…」）なら、数の途中からの一致として誤りにする。後読み (?<!…) は古い Safari で使えないので使わない。
+const LENGTH_EQUATION = /(\d+(?:\.\d+)?)÷(\d+(?:\.\d+)?)×10(＝|≈)(\d+(?:\.\d+)?)cm/g;
 
 /**
  * 本文中の寸法の式をすべて探し、計算結果と食い違う主張を返す。期待値は lib/exact-check.ts の
@@ -216,9 +217,12 @@ export function findLengthEquationErrors(text: string): { found: number; errors:
   let found = 0;
   for (const m of allMatches(LENGTH_EQUATION, normalized)) {
     found += 1;
-    const [, , count, per, relation, value] = m;
+    const [whole, count, per, relation, value] = m;
     if (count === undefined || per === undefined || value === undefined) continue;
-    const whole = `${count}÷${per}×10${relation ?? ""}${value}cm`;
+    if (normalized[m.index - 1] === ".") {
+      errors.push(`${whole}: 数の途中から始まっている（直前が小数点）`);
+      continue;
+    }
     if (count.includes(".")) {
       errors.push(`${whole}: 目数・段数が整数でない`);
       continue;

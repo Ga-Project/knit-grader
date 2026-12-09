@@ -227,18 +227,24 @@
      1 枠の幅 ≒ 50vw − 92px（余白・枠・単位ぶんを引く。1 桁 ≒ 0.64em）。820px 以下は 1 列の下に 2 列、
      821px 以上はツール入力欄（360px）が左に付くので 50vw − 280px */
   --n: 3;
-  /* clamp() を解釈しない古いブラウザ（Chrome 79 未満など）向けの固定値。解釈できるブラウザでは次の行が上書きする */
+  /* clamp() を使えない古いブラウザ（Chrome 79 未満など）向けの固定値。var() を含む宣言は読み込み時には捨てられず、
+     値の計算で無効になると親から受け継いだ大きさになるため、同じ規則に並べても後退策にならない。
+     clamp() は下の @supports の中でだけ指定する */
   font-size: 2rem;
-  font-size: clamp(1.1rem, calc((50vw - 92px) / (0.64 * var(--n))), 3.4rem);
   overflow-wrap: anywhere;
   font-weight: var(--fw-black);
   line-height: 1.05;
   color: var(--text);
   margin-top: var(--sp-1);
 }
-@media (min-width: 821px) {
+@supports (font-size: clamp(1px, 2px, 3px)) {
   .result-figure__num {
-    font-size: clamp(1.1rem, calc((50vw - 280px) / (0.64 * var(--n))), 3.4rem);
+    font-size: clamp(1.1rem, calc((50vw - 92px) / (0.64 * var(--n))), 3.4rem);
+  }
+  @media (min-width: 821px) {
+    .result-figure__num {
+      font-size: clamp(1.1rem, calc((50vw - 280px) / (0.64 * var(--n))), 3.4rem);
+    }
   }
 }
 .result-figure__unit {

@@ -95,6 +95,14 @@ test("findLengthEquationErrors: 値・記号の誤りを検出し、目数の式
   assert.equal(findLengthEquationErrors("48÷10×22＝105.6").found, 0);
   // 数字の途中から一致させない（「1.88」の「88」だけを読んで正しい式として通さない）
   assert.equal(findLengthEquationErrors("1.88÷22×10＝40cm").errors.length, 1);
+  assert.equal(findLengthEquationErrors(".88÷22×10＝40cm").errors.length, 1);
+  // 間に文字を挟まず続く2本の式も、どちらも拾う（2本目の誤りを見落とさない）
+  const pair = findLengthEquationErrors("88÷22×10＝40cm150÷30×10＝99cm");
+  assert.equal(pair.found, 2);
+  assert.equal(pair.errors.length, 1);
+  assert.match(pair.errors[0], /150÷30×10＝99cm/);
+  // 続く2本の寸法の式は、目数の式の検査の前にどちらも取り除かれる
+  assert.equal(findEquationErrors("88÷22×10＝40cm100÷10×10＝100cm").found, 0);
   assert.equal(findLengthEquationErrors("目数は188÷22×10≈85.5cm").errors.length, 0);
   // 目数の式の検査から外した形でも、寸法の式としては誤りを検出する（他ページに書かれた場合）
   assert.equal(findEquationErrors("40÷10×10＝4cm").found, 0);
