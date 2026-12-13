@@ -1206,3 +1206,47 @@ body {
 .swap-table thead th {
   text-align: left;
 }
+
+/* ガイド「ゲージが違うときの目数の換算方法」（/gauge-adjust/）だけの調整。ほかのガイドの見た目は変えない */
+/* 一般式: 演算子は次の項と1つの塊（折り返すと行頭に来る）。小さい画面では項を縦に積み、演算子を左に揃える */
+.adjust-guide .formula__term {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .adjust-guide .formula__term {
+    display: block;
+    margin-top: var(--sp-1);
+  }
+  .adjust-guide .formula__op {
+    display: inline-block;
+    width: 1.2em;
+    margin-inline: 0;
+  }
+}
+/* 小さい文字は 13px 以上にする */
+.adjust-guide .chart-scroll__hint,
+.adjust-guide .result-figure__label,
+.adjust-guide .eyebrow {
+  font-size: 0.8125rem;
+}
+/* 関連ガイド: 本文の末尾に1つのリストでまとめる。間隔は詰め、タップ領域は 44px を保つ */
+.related-guides ul {
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.related-guides li + li {
+  border-top: 1px solid var(--border);
+}
+.related-guides a {
+  display: block;
+  min-height: 44px;
+  padding-block: 0.7em;
+  box-sizing: border-box;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+/* 2文に分けた導入文: 1文目と2文目の間を詰める */
+.adjust-guide .hero-lead + .hero-lead {
+  margin-top: var(--sp-2);
+}

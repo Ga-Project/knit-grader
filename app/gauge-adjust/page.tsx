@@ -8,7 +8,6 @@ import Link from "next/link";
 import { SiteHeader, SiteFooter } from "../chrome";
 import { Words } from "../Words";
 import { Phrased } from "../Phrased";
-import { FaqList } from "../Faq";
 import { SITE_URL } from "../config";
 import { absoluteUrl, pageMetadata } from "../seo";
 import {
@@ -36,6 +35,8 @@ import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
 import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
 import { AdjustChart } from "./AdjustChart";
+import { AdjustFaq } from "./AdjustFaq";
+import { EquationText } from "./EquationText";
 
 const PAGE_NAME = "ゲージが違うときの目数の換算方法";
 
@@ -91,15 +92,19 @@ function AdjustLine({ step, unit }: { step: AdjustStep; unit: string }) {
 
 /** 一般式「自分の目数 ＝ 編み図の目数 × 自分の10cmあたりの目数 ÷ 指定の10cmあたりの目数」。演算子の前後の間隔は CSS の余白で取る。 */
 function Formula({ result, count, mine, pattern }: { result: string; count: string; mine: string; pattern: string }) {
+  // 演算子は次の項と1つの塊にし、折り返すときは演算子が行頭に来る（行末に残さない）
+  const term = (op: string, text: string) => (
+    <span className="formula__term">
+      <span className="formula__op">{op}</span>
+      <span className="nowrap">{text}</span>
+    </span>
+  );
   return (
     <p className="formula">
       <span className="nowrap">{result}</span>
-      <span className="formula__op">＝</span>
-      <span className="nowrap">{count}</span>
-      <span className="formula__op">×</span>
-      <span className="nowrap">{mine}</span>
-      <span className="formula__op">÷</span>
-      <span className="nowrap">{pattern}</span>
+      {term("＝", count)}
+      {term("×", mine)}
+      {term("÷", pattern)}
     </p>
   );
 }
@@ -138,7 +143,7 @@ export default function GaugeAdjustGuide() {
       </a>
       <SiteHeader />
 
-      <main id="main" tabIndex={-1} style={{ outline: "none" }}>
+      <main id="main" className="adjust-guide" tabIndex={-1} style={{ outline: "none" }}>
         <section className="hero-band">
           <div className="container container-narrow">
             <nav className="breadcrumb" aria-label="パンくずリスト">
@@ -162,7 +167,10 @@ export default function GaugeAdjustGuide() {
               <Phrased text={PAGE_NAME} />
             </h1>
             <p className="hero-lead">
-              <Phrased text="編み図の目数・段数を、自分のゲージに合わせて直す方法です。計算式と実例、早見表をまとめました。" />
+              <Phrased text="編み図の目数・段数を、自分のゲージに合わせて直す方法です。" />
+            </p>
+            <p className="hero-lead">
+              <Phrased text="計算式と実例、早見表をまとめました。" />
             </p>
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/">
@@ -186,31 +194,6 @@ export default function GaugeAdjustGuide() {
             </p>
             <p>
               <Words text={ADJUST_CAVEAT_TEXT} />
-            </p>
-            <p className="faq__more">
-              <Link href={GAUGE_GUIDE_PATH}>
-                <Words text="ゲージから目数・段数を出す方法（寸法から目数・段数へ）" />
-              </Link>
-            </p>
-            <p className="faq__more">
-              <Link href={LENGTH_GUIDE_PATH}>
-                <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
-              </Link>
-            </p>
-            <p className="faq__more">
-              <Link href={SWATCH_GUIDE_PATH}>
-                <Words text="ゲージの測り方（スワッチの編み方と数え方）" />
-              </Link>
-            </p>
-            <p className="faq__more">
-              <Link href={SHAPING_GUIDE_PATH}>
-                <Words text="増し目・減らし目の間隔の出し方（何段ごとに何回）" />
-              </Link>
-            </p>
-            <p className="faq__more">
-              <Link href={NEEDLE_GUIDE_PATH}>
-                <Words text="棒針・かぎ針の号数対応表（号数とミリ数）" />
-              </Link>
             </p>
           </div>
         </section>
@@ -244,7 +227,7 @@ export default function GaugeAdjustGuide() {
             </div>
 
             <p>
-              <Words text={adjustCheckText(ex)} />
+              <EquationText text={adjustCheckText(ex)} />
             </p>
           </div>
         </section>
@@ -269,7 +252,7 @@ export default function GaugeAdjustGuide() {
           <div className="container container-narrow">
             <span className="eyebrow">よくある質問</span>
             <h2 id="faq-heading" style={{ marginTop: "var(--sp-2)" }}><Phrased text="ゲージが違うときのよくある質問" /></h2>
-            <FaqList faqs={faqs} />
+            <AdjustFaq faqs={faqs} />
           </div>
         </section>
 
@@ -286,6 +269,39 @@ export default function GaugeAdjustGuide() {
             </div>
           </div>
         </section>
+
+        <nav className="guide-section related-guides" aria-labelledby="related-heading">
+          <div className="container container-narrow">
+            <h2 id="related-heading"><Phrased text="関連ガイド" /></h2>
+            <ul>
+              <li>
+                <Link href={GAUGE_GUIDE_PATH}>
+                  <Words text="ゲージから目数・段数を出す方法（寸法から目数・段数へ）" />
+                </Link>
+              </li>
+              <li>
+                <Link href={LENGTH_GUIDE_PATH}>
+                  <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
+                </Link>
+              </li>
+              <li>
+                <Link href={SWATCH_GUIDE_PATH}>
+                  <Words text="ゲージの測り方（スワッチの編み方と数え方）" />
+                </Link>
+              </li>
+              <li>
+                <Link href={SHAPING_GUIDE_PATH}>
+                  <Words text="増し目・減らし目の間隔の出し方（何段ごとに何回）" />
+                </Link>
+              </li>
+              <li>
+                <Link href={NEEDLE_GUIDE_PATH}>
+                  <Words text="棒針・かぎ針の号数対応表（号数とミリ数）" />
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </nav>
       </main>
 
       <SiteFooter current="gauge-adjust" />

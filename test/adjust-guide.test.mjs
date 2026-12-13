@@ -19,6 +19,8 @@ import {
   adjustParts,
   adjustSentence,
   adjustStep,
+  ADJUST_MAX_COUNT,
+  splitEquations,
   buildAdjustChart,
   buildAdjustExample,
   buildAdjustFaqs,
@@ -117,6 +119,10 @@ test("adjustStep: 範囲外のゲージ・不正な目数は例外（NaN や偽�
     assert.throws(() => adjustStep(22, 24, count), RangeError, `count ${count}`);
   }
   assert.equal(adjustStep(22, 24, 0).adjusted, 0);
+  // 目数の上限: 上限ちょうどは換算でき、上限を超える値は例外（Number への変換で黙って不正確にならない）
+  assert.equal(adjustStep(22, 24, ADJUST_MAX_COUNT).adjusted, Number(expectedAdjust("22", "24", ADJUST_MAX_COUNT).integer));
+  assert.throws(() => adjustStep(22, 24, ADJUST_MAX_COUNT + 1), RangeError);
+  assert.equal(adjustStep(1, 1000, ADJUST_MAX_COUNT).adjusted, Number(expectedAdjust("1", "1000", ADJUST_MAX_COUNT).integer));
 });
 
 test("adjustSentence: 空白なしで、割り切れれば四捨五入なし、割り切れなければ四捨五入を書き、別実装の検査を通る。他の式の検査には拾われない", () => {
@@ -281,4 +287,34 @@ test("固定文: 式の主張が意味として正しい（掛ける・割る）
     assert.equal(findAdjustEquationErrors(t).found, 0);
     assert.ok(!/\d+×\d/.test(t));
   }
+});
+
+test("splitEquations: 式だけを切り出し、連結すると元の文に戻る。検査が読む式（換算・寸法）と過不足なく一致する", () => {
+  const ex = buildAdjustExample();
+  const texts = [adjustCheckText(ex), ...buildAdjustFaqs().map((f) => f.a)];
+  let total = 0;
+  for (const text of texts) {
+    const parts = splitEquations(text);
+    assert.equal(parts.map((p) => p.text).join(""), text);
+    const equations = parts.filter((p) => p.equation);
+    // 検査側が拾う式の数と、塊にする式の数が一致する（検査が読む式を取りこぼさず、式でないものを塊にしない）
+    assert.equal(equations.length, findAdjustEquationErrors(text).found + findLengthEquationErrors(text).found, text);
+    // 切り出した式はそれ自体が検査を通る
+    for (const e of equations) {
+      const a = findAdjustEquationErrors(e.text);
+      const l = findLengthEquationErrors(e.text);
+      assert.equal(a.found + l.found, 1, e.text);
+      assert.deepEqual([...a.errors, ...l.errors], [], e.text);
+    }
+    total += equations.length;
+  }
+  assert.ok(total >= 6);
+  assert.deepEqual(splitEquations("式は無い。"), [{ text: "式は無い。", equation: false }]);
+});
+
+test("FAQ: 4問目は端数が出たときの幅のずれ。検算の段落とは別の内容（同じ文を二度出さない）", () => {
+  const faqs = buildAdjustFaqs();
+  assert.match(faqs[3].q, /四捨五入/);
+  assert.ok(!faqs[3].a.includes(adjustCheckText(buildAdjustExample())));
+  assert.equal(new Set(faqs.map((f) => f.q)).size, faqs.length);
 });

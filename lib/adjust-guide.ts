@@ -80,10 +80,15 @@ function rawDisplay(f: Frac, adjusted: bigint): { text: string; relation: "＝" 
   throw new RangeError(`途中値を表示できない: ${f.n}/${f.d}`);
 }
 
+/** 換算できる目数・段数の上限。これを超える値は RangeError（BigInt から Number への変換で黙って不正確にならないように）。 */
+export const ADJUST_MAX_COUNT = 1000000;
+
 export function adjustStep(patternPer10cm: number, myPer10cm: number, count: number): AdjustStep {
   if (!isMeasure(patternPer10cm)) throw new RangeError(`編み図の10cmあたりの値が範囲外: ${patternPer10cm}`);
   if (!isMeasure(myPer10cm)) throw new RangeError(`自分の10cmあたりの値が範囲外: ${myPer10cm}`);
-  if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`目数・段数は0以上の整数: ${count}`);
+  if (!Number.isInteger(count) || count < 0 || count > ADJUST_MAX_COUNT) {
+    throw new RangeError(`目数・段数は0以上${ADJUST_MAX_COUNT}以下の整数: ${count}`);
+  }
   const f = adjustFrac(patternPer10cm, myPer10cm, count);
   const adjusted = fracRoundHalfUp(f);
   const raw = rawDisplay(f, adjusted);
@@ -234,6 +239,27 @@ export function adjustCheckText(ex: AdjustExample): string {
 }
 
 // ---------------------------------------------------------------------------
+// 本文中の式を、折り返さない塊として描くための分割
+// ---------------------------------------------------------------------------
+
+/** 本文に埋め込む式の書式: 寸法の式（lengthSentence）と換算の式（adjustSentence）。検査（calc-text.ts）が読む書式と同じ。 */
+const EQUATION_TEXT = /(\d+÷[\d.]+×10[＝≈][\d.]+cm|\d+×[\d.]+÷[\d.]+[＝≈][\d.]+(?:を四捨五入して\d+)?[目段])/;
+
+export interface TextPart {
+  text: string;
+  /** 式なら true（描画側は途中で折り返さない塊にする） */
+  equation: boolean;
+}
+
+/** 文を、式とそれ以外の片に分ける（連結すると元の文に戻る）。 */
+export function splitEquations(text: string): TextPart[] {
+  return text
+    .split(EQUATION_TEXT)
+    .map((t, i) => ({ text: t, equation: i % 2 === 1 }))
+    .filter((p) => p.text !== "");
+}
+
+// ---------------------------------------------------------------------------
 // FAQ（本文と FAQPage 構造化データの共通の源）
 // ---------------------------------------------------------------------------
 
@@ -242,6 +268,8 @@ export function buildAdjustFaqs(): FaqItem[] {
   // 割り切れず四捨五入が入る例（途中値が小数で言い切れる／言い切れない）
   const finite = adjustStep(24, 25, 90);
   const decimal = adjustStep(22, 21.5, 80);
+  const roundedBefore = lengthStep(finite.patternPer10cm, finite.count);
+  const roundedAfter = lengthStep(finite.myPer10cm, finite.adjusted);
   const denser = ex.mine.stitches > ex.pattern.stitches;
   return [
     {
@@ -267,8 +295,12 @@ export function buildAdjustFaqs(): FaqItem[] {
         `ゲージが小数でも同じで、指定が${decimal.patternPer10cm}目、自分が${decimal.myPer10cm}目なら、${decimal.count}目は${adjustSentence(decimal, "目")}です。`,
     },
     {
-      q: "換算した目数で編むと、幅は編み図と同じになりますか？",
-      a: adjustCheckText(ex) + "四捨五入で端数が出たときは、そのぶんだけわずかにずれます。",
+      q: "四捨五入で端数が出ると、幅はどのくらいずれますか？",
+      a:
+        "四捨五入で変わるのは、多くても半目ぶんです。" +
+        `たとえば指定が10cmあたり${finite.patternPer10cm}目で自分が${finite.myPer10cm}目のとき、${finite.count}目を編み図どおりに編むと${lengthSentence(roundedBefore)}、` +
+        `換算した${finite.adjusted}目を自分のゲージで編むと${lengthSentence(roundedAfter)}です。` +
+        (roundedBefore.tenthsText === roundedAfter.tenthsText ? "幅は同じです。" : "幅はわずかにずれます。"),
     },
     {
       q: "減らし目や模様のくり返しの指示は、どうすればよいですか？",

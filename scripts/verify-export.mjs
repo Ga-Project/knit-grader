@@ -56,7 +56,7 @@ import {
 } from "../lib/swatch-guide.ts";
 import { CROCHET_HOOKS, KNITTING_NEEDLES, NEEDLE_GUIDE_PATH, SWAP_RULES, barHeightPx, mmText } from "../lib/needle-guide.ts";
 import { LENGTH_CAVEAT_TEXT, LENGTH_CHART_COUNTS, LENGTH_CHART_INTRO_TEXT, LENGTH_CHART_PER10CM, LENGTH_GUIDE_PATH, LENGTH_IDEA_TEXT, buildLengthExample, lengthParts, lengthStep } from "../lib/length-guide.ts";
-import { ADJUST_CAVEAT_TEXT, ADJUST_CHART_COUNTS, ADJUST_CHART_INTRO_TEXT, ADJUST_CHART_OFFSETS, ADJUST_CHART_PATTERNS, ADJUST_GUIDE_PATH, ADJUST_IDEA_TEXT, ADJUST_REASON_TEXT, adjustCheckText, adjustParts, adjustStep, buildAdjustExample } from "../lib/adjust-guide.ts";
+import { ADJUST_CAVEAT_TEXT, ADJUST_CHART_COUNTS, ADJUST_CHART_INTRO_TEXT, ADJUST_CHART_OFFSETS, ADJUST_CHART_PATTERNS, ADJUST_GUIDE_PATH, ADJUST_IDEA_TEXT, ADJUST_REASON_TEXT, adjustCheckText, adjustParts, adjustStep, buildAdjustExample, buildAdjustFaqs, splitEquations } from "../lib/adjust-guide.ts";
 import { CHART_ROWS, CHART_TIMES, SHAPING_GUIDE_PATH, BAND_TITLE_TEXT, CAVEAT_TEXT, CHART_INTRO_TEXT, FORMULA_TIMES_LABEL, IDEA_TEXT, breakdownFormula, breakdownText, buildShapingExample, chartCellNote, chartCellText, segmentLengths, exampleIntroText, intervalText, spreadPlan, timesFaqAnswer, totalRows } from "../lib/shaping-guide.ts";
 
 const OUT_DIR = fileURLToPath(new URL("../out/", import.meta.url));
@@ -332,6 +332,9 @@ function checkCommon(rel, html) {
   ]) {
     if (list.length > 1) fail(`${rel}: ${what} が ${list.length} 本（1本であること）`);
   }
+  // meta description は、あるページには必ず1本・空でない（検索結果の説明文が自動生成に落ちない）
+  const desc = metaValues(html, "name", "description");
+  if (desc.length !== 1 || desc[0].trim() === "") fail(`${rel}: meta description が [${desc.join(" | ")}]（空でないものをちょうど1本）`);
   for (const v of metaValues(html, "property", "og:image")) checkImageMeta(rel, "og:image", v);
   for (const v of metaValues(html, "name", "twitter:image")) checkImageMeta(rel, "twitter:image", v);
 }
@@ -1139,15 +1142,15 @@ function checkAdjustPage(rel, html) {
     if (!/<caption[\s>]/.test(table)) fail(`${rel}: 早見表 ${pattern} に caption が無い`);
     const heads = [...(table.match(/<thead>(.*?)<\/thead>/s)?.[1] ?? "").matchAll(/<th\b([^>]*)>(.*?)<\/th>/gs)];
     if (heads.some((h) => !/\sscope="col"/.test(h[1]))) fail(`${rel}: 早見表 ${pattern} の列見出しに scope="col" が無い`);
-    const mines = heads.slice(1).map((h) => Number(textOf(h[2]).match(/^自分([\d.]+)目$/)?.[1]));
+    const mines = heads.slice(1).map((h) => Number(textOf(h[2]).match(/^自分の10cmあたり([\d.]+)目$/)?.[1]));
     const wantMines = ADJUST_CHART_OFFSETS.map((d) => pattern + d);
     if (mines.join(",") !== wantMines.join(",")) fail(`${rel}: 早見表 ${pattern} の列見出し「${mines.join(",")}」が定義「${wantMines.join(",")}」と違う`);
     const rows = [...(table.match(/<tbody>(.*?)<\/tbody>/s)?.[1] ?? "").matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)];
-    if (rows.map((r) => Number(textOf(r[1].match(/<th\b[^>]*>(.*?)<\/th>/s)?.[1] ?? "").match(/^(\d+)目$/)?.[1])).join(",") !== ADJUST_CHART_COUNTS.join(",")) fail(`${rel}: 早見表 ${pattern} の行見出しが定義と違う`);
+    if (rows.map((r) => Number(textOf(r[1].match(/<th\b[^>]*>(.*?)<\/th>/s)?.[1] ?? "").match(/^編み図の(\d+)目$/)?.[1])).join(",") !== ADJUST_CHART_COUNTS.join(",")) fail(`${rel}: 早見表 ${pattern} の行見出しが定義と違う`);
     for (const row of rows) {
       const th = row[1].match(/<th\b([^>]*)>(.*?)<\/th>/s);
       if (!th || !/\sscope="row"/.test(th[1])) fail(`${rel}: 早見表 ${pattern} の行見出しに scope="row" が無い`);
-      const count = Number(textOf(th?.[2] ?? "").match(/^(\d+)目$/)?.[1]);
+      const count = Number(textOf(th?.[2] ?? "").match(/^編み図の(\d+)目$/)?.[1]);
       const cells = [...row[1].matchAll(/<td\b[^>]*\sdata-adjust="([\d.]+),([\d.]+),([\d.]+)"[^>]*>(.*?)<\/td>/gs)];
       if (cells.length !== mines.length) fail(`${rel}: 早見表 ${pattern}×${count} の行のセル数 ${cells.length}（期待 ${mines.length}）`);
       cells.forEach((c, i) => {
@@ -1214,6 +1217,13 @@ function checkAdjustPage(rel, html) {
   }
   for (const [name, want] of [["考え方の段落", ADJUST_IDEA_TEXT], ["式の理由の段落", ADJUST_REASON_TEXT], ["目安の断り書き", ADJUST_CAVEAT_TEXT], ["早見表の説明", ADJUST_CHART_INTRO_TEXT], ["検算の段落", adjustCheckText(ex)]]) {
     if (!vis.includes(want)) fail(`${rel}: ${name}が定義した文と一致しない`);
+  }
+  // 本文・FAQ の式は、途中で折り返さない塊（nowrap の span）に入っている
+  const longTexts = [adjustCheckText(ex), ...buildAdjustFaqs().map((f) => f.a)];
+  const equations = new Set(longTexts.flatMap((t) => splitEquations(t).filter((p) => p.equation).map((p) => p.text)));
+  if (equations.size < 6) fail(`${rel}: 折り返さない塊にする式が ${equations.size} 本しか無い`);
+  for (const e of equations) {
+    if (!html.includes(`<span class="nowrap">${e}</span>`)) fail(`${rel}: 式「${e}」が nowrap の塊に入っていない`);
   }
   const main = elementInner(html, "main");
   for (const [path, label] of [[GAUGE_GUIDE_PATH, "/gauge/"], [SWATCH_GUIDE_PATH, "/swatch/"], [SHAPING_GUIDE_PATH, "/shaping/"], [NEEDLE_GUIDE_PATH, "/needles/"], [LENGTH_GUIDE_PATH, "/length/"], ["/", "トップ"]]) {
