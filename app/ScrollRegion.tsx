@@ -51,7 +51,7 @@ export function ScrollRegion({ titleId, title, hintId, children }: Props) {
       <p id={hintId} className="chart-scroll__hint" hidden={!overflowing}>
         {"表は横にスクロールできます。左端の列は固定されます。"}
       </p>
-      <div className="chart-frame" data-more={overflowing && !atEnd}>
+      <div className="chart-frame" data-more={overflowing && !atEnd} data-overflowing={overflowing}>
         <div
           ref={ref}
           className="chart-scroll"

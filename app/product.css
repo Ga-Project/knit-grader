@@ -1250,3 +1250,15 @@ body {
 .adjust-guide .hero-lead + .hero-lead {
   margin-top: var(--sp-2);
 }
+/* CTA の下にも余白を取り（既定は 0。フッターの上余白に任せる並びが前提）、末尾の関連ガイドの下は詰める */
+.adjust-guide .guide-cta {
+  padding-bottom: var(--sp-12);
+}
+.adjust-guide .related-guides {
+  padding-bottom: 0;
+}
+/* 横にはみ出していない表では、固定列の影（右端の続きを示す手掛かり）を出さない */
+.adjust-guide .chart-frame:not([data-overflowing="true"]) .quick-chart thead th:first-child,
+.adjust-guide .chart-frame:not([data-overflowing="true"]) .quick-chart tbody th {
+  box-shadow: none;
+}
