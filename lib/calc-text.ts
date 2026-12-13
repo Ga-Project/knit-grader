@@ -17,7 +17,7 @@ import {
   roundToTenths,
 } from "./grading.ts";
 import { allMatches } from "./regex-util.ts";
-import { exactCountInteger, exactLengthForCount, matchCountDisplay, roundDecimalToInteger } from "./exact-check.ts";
+import { exactAdjustInteger, exactCountInteger, exactLengthForCount, matchAdjustDisplay, matchCountDisplay, roundDecimalToInteger } from "./exact-check.ts";
 
 /** 小数第 1 位へ四捨五入（厳密。1.15 → 1.2、6.25 → 6.3）。grading.ts の整数演算を通す。 */
 function round1(value: number): number {
@@ -235,6 +235,66 @@ export function findLengthEquationErrors(text: string): { found: number; errors:
     if (relation === "＝" && !want.isTenth) errors.push(`${whole}: 「＝」だが割り切れない（≈${want.tenths}cm）`);
     if (relation === "≈" && want.isTenth) errors.push(`${whole}: 「≈」だが割り切れる（＝${want.tenths}cm）`);
     if (value !== want.tenths) errors.push(`${whole}: 寸法は ${want.tenths}cm`);
+  }
+  return { found, errors };
+}
+
+/**
+ * 換算の式の書式（空白は無視して照合する）: 「<目数>×<自分の10cmあたり>÷<指定の10cmあたり>(＝|≈)<途中値>」。
+ * その後に「を四捨五入して<整数>」または「→四捨五入して<整数>」が続いてもよい。目数は整数、10cmあたりと途中値は半角の 10 進数。
+ * 左から探し、境界の文字は一致に含めない。数の途中からの一致（直前が小数点）は誤りにする。
+ * 後読み (?<!…) は古い Safari で使えないので使わない。これ以外の書き方は検査を素通りするので、書式を増やすときはここも増やすこと。
+ */
+const ADJUST_EQUATION =
+  /(\d+(?:\.\d+)?)×(\d+(?:\.\d+)?)÷(\d+(?:\.\d+)?)(＝|≈)(\d+(?:\.\d+)?)(?:(?:を|→)四捨五入して(\d+))?/g;
+
+/**
+ * 本文中の換算の式をすべて探し、計算結果と食い違う主張を返す。期待値は lib/exact-check.ts
+ * （10 進文字列の BigInt 演算。表示を作る adjust-guide.ts とコードを共有しない）で求める:
+ *   ＝ … 表示値が途中値そのもの／≈ … 表示値が途中値を表示桁へ四捨五入したもの（途中値そのものではない）
+ *   四捨五入して N … 割り切れず、N が四捨五入した値で、表示値を四捨五入しても N
+ *   四捨五入なし … 割り切れて、表示値が換算した目数そのもの
+ */
+export function findAdjustEquationErrors(text: string): { found: number; errors: string[] } {
+  const normalized = text.replace(/\s+/g, "");
+  const errors: string[] = [];
+  let found = 0;
+  for (const m of allMatches(ADJUST_EQUATION, normalized)) {
+    found += 1;
+    const [whole, count, mine, pattern, relation, value, roundedTo] = m;
+    if (count === undefined || mine === undefined || pattern === undefined || value === undefined) continue;
+    if (normalized[m.index - 1] === ".") {
+      errors.push(`${whole}: 数の途中から始まっている（直前が小数点）`);
+      continue;
+    }
+    if (count.includes(".")) {
+      errors.push(`${whole}: 目数・段数が整数でない`);
+      continue;
+    }
+    const match = matchAdjustDisplay(count, mine, pattern, value);
+    const integer = exactAdjustInteger(count, mine, pattern);
+    if (match === null || integer === null) {
+      errors.push(`${whole}: 照合できない数値`);
+      continue;
+    }
+    if (relation === "＝" && match !== "exact") errors.push(`${whole}: 「＝」だが表示値 ${value} は途中値そのものではない`);
+    if (relation === "≈" && match !== "rounded") {
+      errors.push(
+        match === "exact"
+          ? `${whole}: 「≈」だが表示値 ${value} は途中値そのもの`
+          : `${whole}: 「≈」の表示 ${value} が途中値の丸めになっていない`,
+      );
+    }
+    if (!integer.isInteger) {
+      if (roundedTo === undefined) errors.push(`${whole}: 割り切れないのに四捨五入を書いていない`);
+      else if (roundedTo !== integer.integer) errors.push(`${whole}: 四捨五入した値は ${integer.integer}`);
+      if (roundDecimalToInteger(value) !== integer.integer) {
+        errors.push(`${whole}: 途中値の表示 ${value} を四捨五入すると ${integer.integer} にならない`);
+      }
+    } else {
+      if (roundedTo !== undefined) errors.push(`${whole}: 割り切れるのに四捨五入と書いている`);
+      if (value !== integer.integer) errors.push(`${whole}: 値は ${integer.integer}`);
+    }
   }
   return { found, errors };
 }

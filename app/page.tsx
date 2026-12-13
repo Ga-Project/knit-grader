@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 import { HOME_TITLE, HOME_DESCRIPTION } from "./config";
 import { pageMetadata } from "./seo";
 import { GaugeTool } from "./GaugeTool";
@@ -179,6 +180,11 @@ export default function Home() {
             <p className="faq__more">
               <Link href={SWATCH_GUIDE_PATH}>
                 <Words text="ゲージの測り方（スワッチの編み方と数え方）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={ADJUST_GUIDE_PATH}>
+                <Words text="ゲージが違うときの目数の換算方法（編み図の目数を自分のゲージに合わせる）" />
               </Link>
             </p>
           </div>

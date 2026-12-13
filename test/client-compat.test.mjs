@@ -24,7 +24,7 @@ drop(Object, "hasOwn", "Object.hasOwn");
 drop(globalThis, "structuredClone", "structuredClone");
 const base = ${JSON.stringify(root)};
 const load = (f) => import(base + "lib/" + f);
-const [g, gi, sg, cw, ph, ct] = await Promise.all(["grading.ts", "gauge-input.ts", "swatch-guide.ts", "core-words.ts", "phrases.ts", "calc-text.ts"].map(load));
+const [g, gi, sg, cw, ph, ct, ag] = await Promise.all(["grading.ts", "gauge-input.ts", "swatch-guide.ts", "core-words.ts", "phrases.ts", "calc-text.ts", "adjust-guide.ts"].map(load));
 const out = {};
 out.per10 = sg.per10cmResult(25, 12).display;
 out.state = sg.swatchRowState("１２，５", "12").kind;
@@ -36,6 +36,7 @@ out.phrases = ph.splitPhrases("ゲージが合わなくても、目数と段数�
 out.eq = sg.findPer10Errors("25÷12×10≈20.8").found + ct.findEquationErrors("1÷10×14.5＝1.45を四捨五入して1目").found;
 out.err = g.measureErrorMessages(["abc", "1,250", "0"]);
 out.count = g.countForLength(15, 41);
+out.adjust = ag.adjustSentence(ag.adjustStep(24, 25, 90), "目") + ct.findAdjustEquationErrors("88×24÷22＝96目").found;
 console.log(JSON.stringify({ removed, out }));
 `;
 
@@ -59,6 +60,7 @@ test("String.prototype.matchAll などの新しい API を削除しても、ク�
   assert.equal(out.eq, 2);
   assert.equal(out.err.length, 3);
   assert.equal(out.count, 62);
+  assert.equal(out.adjust, "90×25÷24＝93.75を四捨五入して94目1");
 });
 
 test("クライアントの bundle に入る lib と app のソースに、対応ブラウザの下限にない API を使うコードが無い", async () => {

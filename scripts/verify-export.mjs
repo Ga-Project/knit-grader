@@ -30,6 +30,10 @@
 //     - FAQPage（4件）/ BreadcrumbList JSON-LD、FAQ の Q/A が本文と一致
 //     - 早見表の各セル（data-len）が行・列の見出しと lengthForCount の表示に一致、計算式（data-length）の数字と寸法を検算
 //     - 固定文が定義と一致し、本文（main）に /gauge/ ・/swatch/ ・/shaping/ ・/needles/ ・トップへの導線がある
+//   /gauge-adjust/
+//     - FAQPage（5件）/ BreadcrumbList JSON-LD、FAQ の Q/A が本文と一致
+//     - 早見表の各セル（data-adjust）が行・列の見出しと、表示を作る関数を通さない BigInt の別実装の換算に一致、計算式（data-adjust）・結果カードの数字と記号を検算
+//     - 固定文が定義と一致し、本文（main）に /gauge/ ・/swatch/ ・/shaping/ ・/needles/ ・/length/ ・トップへの導線がある
 //   トップ
 //     - GoatCounter タグ・SoftwareApplication JSON-LD・/gauge/ への導線
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -37,8 +41,8 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE_URL, OG_IMAGE_URL, GOATCOUNTER_CODE } from "../app/config.ts";
 import { countForLength } from "../lib/grading.ts";
-import { findEquationErrors, findLengthEquationErrors, finishedCm } from "../lib/calc-text.ts";
-import { exactLengthForCount } from "../lib/exact-check.ts";
+import { findAdjustEquationErrors, findEquationErrors, findLengthEquationErrors, finishedCm } from "../lib/calc-text.ts";
+import { exactAdjustInteger, exactLengthForCount, matchAdjustDisplay } from "../lib/exact-check.ts";
 import { GAUGE_GUIDE_PATH } from "../lib/gauge-guide.ts";
 import { CORE_WORDS } from "../lib/core-words.ts";
 import {
@@ -52,6 +56,7 @@ import {
 } from "../lib/swatch-guide.ts";
 import { CROCHET_HOOKS, KNITTING_NEEDLES, NEEDLE_GUIDE_PATH, SWAP_RULES, barHeightPx, mmText } from "../lib/needle-guide.ts";
 import { LENGTH_CAVEAT_TEXT, LENGTH_CHART_COUNTS, LENGTH_CHART_INTRO_TEXT, LENGTH_CHART_PER10CM, LENGTH_GUIDE_PATH, LENGTH_IDEA_TEXT, buildLengthExample, lengthParts, lengthStep } from "../lib/length-guide.ts";
+import { ADJUST_CAVEAT_TEXT, ADJUST_CHART_COUNTS, ADJUST_CHART_INTRO_TEXT, ADJUST_CHART_OFFSETS, ADJUST_CHART_PATTERNS, ADJUST_GUIDE_PATH, ADJUST_IDEA_TEXT, ADJUST_REASON_TEXT, adjustCheckText, adjustParts, adjustStep, buildAdjustExample } from "../lib/adjust-guide.ts";
 import { CHART_ROWS, CHART_TIMES, SHAPING_GUIDE_PATH, BAND_TITLE_TEXT, CAVEAT_TEXT, CHART_INTRO_TEXT, FORMULA_TIMES_LABEL, IDEA_TEXT, breakdownFormula, breakdownText, buildShapingExample, chartCellNote, chartCellText, segmentLengths, exampleIntroText, intervalText, spreadPlan, timesFaqAnswer, totalRows } from "../lib/shaping-guide.ts";
 
 const OUT_DIR = fileURLToPath(new URL("../out/", import.meta.url));
@@ -64,6 +69,7 @@ const SWATCH_URL = new URL(SWATCH_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toStr
 const SHAPING_URL = new URL(SHAPING_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 const NEEDLES_URL = new URL(NEEDLE_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 const LENGTH_URL = new URL(LENGTH_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
+const ADJUST_URL = new URL(ADJUST_GUIDE_PATH.replace(/^\//, ""), SITE_URL).toString();
 
 /**
  * 外部から読み込んでよいホスト（script・stylesheet・preload・iframe・img 等の読み込み系すべて）。
@@ -431,6 +437,7 @@ function checkGaugePage(rel, html) {
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${SHAPING_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /shaping/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${NEEDLE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /needles/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge-adjust/ への導線が無い（フッターのリンクだけでは足りない）`);
   checkQuickChart(rel, html);
   checkMarkers(rel, html);
   checkFinishedClaims(rel, html);
@@ -912,6 +919,7 @@ function checkSwatchPage(rel, html) {
   }
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge-adjust/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}/"`)) fail(`${rel}: 本文（main）にトップへの導線が無い（ヘッダーのロゴだけでは足りない）`);
   checkInputs(rel, html, ["sw-st-count", "sw-st-length", "sw-row-count", "sw-row-length"]);
   checkBigIntNote(rel, html);
@@ -1034,6 +1042,7 @@ function checkShapingPage(rel, html) {
   if (!faqAnswers.some((a) => a.includes(timesFaqAnswer(ex)))) fail(`${rel}: FAQ の回数の回答が関数の出力と一致しない`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge/ への導線が無い（フッターのリンクだけでは足りない）`);
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /length/ への導線が無い（フッターのリンクだけでは足りない）`);
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge-adjust/ への導線が無い（フッターのリンクだけでは足りない）`);
 }
 
 /**
@@ -1109,7 +1118,105 @@ function checkLengthPage(rel, html) {
     if (!vis.includes(want)) fail(`${rel}: ${name}が定義した文と一致しない`);
   }
   const main = elementInner(html, "main");
-  for (const [path, label] of [[GAUGE_GUIDE_PATH, "/gauge/"], [SWATCH_GUIDE_PATH, "/swatch/"], [SHAPING_GUIDE_PATH, "/shaping/"], [NEEDLE_GUIDE_PATH, "/needles/"], ["/", "トップ"]]) {
+  for (const [path, label] of [[GAUGE_GUIDE_PATH, "/gauge/"], [SWATCH_GUIDE_PATH, "/swatch/"], [SHAPING_GUIDE_PATH, "/shaping/"], [NEEDLE_GUIDE_PATH, "/needles/"], [ADJUST_GUIDE_PATH, "/gauge-adjust/"], ["/", "トップ"]]) {
+    if (!main.includes(`href="${BASE_PATH}${path}"`)) fail(`${rel}: 本文（main）に ${label} への導線が無い（フッター・ヘッダーのリンクだけでは足りない）`);
+  }
+}
+
+/**
+ * /gauge-adjust/: JSON-LD・FAQ、早見表（行・列の見出しから、表示を作る関数を通さない BigInt の別実装で換算し直して各セルと照合）、
+ * 計算式の行（data-adjust）と結果カード（data-adjust-result）を文面の数字だけで検算（式の「N × M ÷ P」と目数・記号が一致するか）。
+ */
+function checkAdjustPage(rel, html) {
+  const text = visibleText(html);
+  const vis = flattenBody(html.replace(/<(\w+)\b[^>]*\shidden(?:=""|=hidden)?[^>]*>.*?<\/\1>/gs, "")).text.replace(/\u0001/g, "");
+  checkFaqAndCrumbs(rel, html, text, { pageUrl: ADJUST_URL, min: 5, max: 5 });
+  const charts = [...html.matchAll(/<table[^>]*\sid="adjust-chart-(\d+)"[^>]*>(.*?)<\/table>/gs)];
+  if (charts.map((c) => Number(c[1])).join(",") !== ADJUST_CHART_PATTERNS.join(",")) fail(`${rel}: 早見表の指定ゲージ「${charts.map((c) => c[1]).join(",")}」が定義「${ADJUST_CHART_PATTERNS.join(",")}」と違う`);
+  for (const chart of charts) {
+    const pattern = Number(chart[1]);
+    const table = chart[2];
+    if (!/<caption[\s>]/.test(table)) fail(`${rel}: 早見表 ${pattern} に caption が無い`);
+    const heads = [...(table.match(/<thead>(.*?)<\/thead>/s)?.[1] ?? "").matchAll(/<th\b([^>]*)>(.*?)<\/th>/gs)];
+    if (heads.some((h) => !/\sscope="col"/.test(h[1]))) fail(`${rel}: 早見表 ${pattern} の列見出しに scope="col" が無い`);
+    const mines = heads.slice(1).map((h) => Number(textOf(h[2]).match(/^自分([\d.]+)目$/)?.[1]));
+    const wantMines = ADJUST_CHART_OFFSETS.map((d) => pattern + d);
+    if (mines.join(",") !== wantMines.join(",")) fail(`${rel}: 早見表 ${pattern} の列見出し「${mines.join(",")}」が定義「${wantMines.join(",")}」と違う`);
+    const rows = [...(table.match(/<tbody>(.*?)<\/tbody>/s)?.[1] ?? "").matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)];
+    if (rows.map((r) => Number(textOf(r[1].match(/<th\b[^>]*>(.*?)<\/th>/s)?.[1] ?? "").match(/^(\d+)目$/)?.[1])).join(",") !== ADJUST_CHART_COUNTS.join(",")) fail(`${rel}: 早見表 ${pattern} の行見出しが定義と違う`);
+    for (const row of rows) {
+      const th = row[1].match(/<th\b([^>]*)>(.*?)<\/th>/s);
+      if (!th || !/\sscope="row"/.test(th[1])) fail(`${rel}: 早見表 ${pattern} の行見出しに scope="row" が無い`);
+      const count = Number(textOf(th?.[2] ?? "").match(/^(\d+)目$/)?.[1]);
+      const cells = [...row[1].matchAll(/<td\b[^>]*\sdata-adjust="([\d.]+),([\d.]+),([\d.]+)"[^>]*>(.*?)<\/td>/gs)];
+      if (cells.length !== mines.length) fail(`${rel}: 早見表 ${pattern}×${count} の行のセル数 ${cells.length}（期待 ${mines.length}）`);
+      cells.forEach((c, i) => {
+        // セルの位置が見出し（行の目数・列の自分のゲージ・表の指定ゲージ）と合っていること
+        if (Number(c[1]) !== count || Number(c[2]) !== mines[i] || Number(c[3]) !== pattern) fail(`${rel}: 早見表 ${pattern} の ${count} 目の行 ${i + 1} 列目のセルの位置（${c[1]},${c[2]},${c[3]}）が見出しと合わない`);
+        // 期待値は表示を作る関数（adjust-guide.ts・grading.ts）を通さず、exact-check の BigInt 演算で出す
+        const exact = exactAdjustInteger(c[1], c[2], c[3]);
+        if (exact === null || textOf(c[4]) !== exact.integer) fail(`${rel}: 早見表 指定${pattern}・自分${mines[i]}・${count}目 が「${textOf(c[4])}」（期待 ${exact?.integer}）`);
+      });
+    }
+  }
+  // 計算式の行: 式の数字を別実装（exact-check）で検算し、あわせて data-adjust・関数の結果とも照合する
+  const lines = [...html.matchAll(/<p class="calc-line tabular" data-adjust="([\d.]+),([\d.]+),([\d.]+)">(.*?)<\/p>/gs)];
+  if (lines.length < 2) fail(`${rel}: 計算式の行が ${lines.length} 本しか無い`);
+  for (const m of lines) {
+    const shown = textOf(m[4]).replace(/\s+/g, "");
+    const parsed = shown.match(/^(\d+)×([\d.]+)÷([\d.]+)(＝|≈)([\d.]+)(?:→四捨五入して(\d+))?(目|段)$/);
+    if (!parsed) {
+      fail(`${rel}: 計算式の行「${shown}」が読み取れない`);
+      continue;
+    }
+    if (parsed[1] !== m[1] || parsed[2] !== m[2] || parsed[3] !== m[3]) fail(`${rel}: 計算式「${shown}」の数字が data-adjust（${m[1]},${m[2]},${m[3]}）と合わない`);
+    const exact = exactAdjustInteger(parsed[1], parsed[2], parsed[3]);
+    const match = matchAdjustDisplay(parsed[1], parsed[2], parsed[3], parsed[5]);
+    if (exact === null || match === null) {
+      fail(`${rel}: 計算式「${shown}」の数字を検算できない`);
+      continue;
+    }
+    if (parsed[4] !== (match === "exact" ? "＝" : "≈") || match === "wrong") fail(`${rel}: 計算式「${shown}」の記号が検算（${match}）と合わない`);
+    if (exact.isInteger) {
+      if (parsed[6] !== undefined || parsed[5] !== exact.integer) fail(`${rel}: 計算式「${shown}」は割り切れて ${exact.integer} のはず`);
+    } else if (parsed[6] !== exact.integer) {
+      fail(`${rel}: 計算式「${shown}」の四捨五入した値が検算（${exact.integer}）と合わない`);
+    }
+    const countN = Number(m[1]);
+    const mineN = Number(m[2]);
+    const patternN = Number(m[3]);
+    if (!(Number.isInteger(countN) && countN >= 0 && mineN > 0 && patternN > 0)) {
+      fail(`${rel}: 計算式の行の data-adjust（${m[1]},${m[2]},${m[3]}）が正しい数でない`);
+      continue;
+    }
+    const want = adjustParts(adjustStep(patternN, mineN, countN));
+    if (parsed[4] !== want.relation || parsed[5] !== want.rawText || Number(parsed[6] ?? parsed[5]) !== want.adjusted) fail(`${rel}: 計算式「${shown}」が計算結果「${want.relation}${want.rawText}→${want.adjusted}」と違う`);
+  }
+  // 結果カード: 表示した目数・段数が、入力（data-adjust-result）の別実装の換算に一致
+  const results = [...html.matchAll(/<div\b[^>]*\sdata-adjust-result="([\d.]+),([\d.]+),([\d.]+)"[^>]*>(.*?)<\/div>/gs)];
+  if (results.length < 2) fail(`${rel}: 結果カード（data-adjust-result）が ${results.length} 個しか無い`);
+  for (const m of results) {
+    const exact = exactAdjustInteger(m[1], m[2], m[3]);
+    const shown = textOf(m[4]).match(/^(\d+)(目|段)$/);
+    if (exact === null || !shown || shown[1] !== exact.integer) fail(`${rel}: 結果カード（${m[1]},${m[2]},${m[3]}）が「${textOf(m[4])}」（期待 ${exact?.integer}）`);
+  }
+  // 本文・FAQ を含む表示中の全テキストの換算の式・寸法の式を、別実装で検算する（手書きの式が混ざっても落とす）
+  const eq = findAdjustEquationErrors(vis);
+  if (eq.found < 6) fail(`${rel}: 換算の式が ${eq.found} 本しか見つからない（計算式の行2本と FAQ の式4本を含め6本以上のはず）`);
+  for (const e of eq.errors) fail(`${rel}: 換算の式の誤り: ${e}`);
+  const len = findLengthEquationErrors(vis);
+  if (len.found < 4) fail(`${rel}: 寸法の式（検算）が ${len.found} 本しか見つからない（検算の段落と FAQ で4本のはず）`);
+  for (const e of len.errors) fail(`${rel}: 寸法の式の誤り: ${e}`);
+  const ex = buildAdjustExample();
+  for (const step of [ex.width, ex.length]) {
+    const key = `${step.count},${step.myPer10cm},${step.patternPer10cm}`;
+    if (!html.includes(`data-adjust="${key}"`) || !html.includes(`data-adjust-result="${key}"`)) fail(`${rel}: 実例の計算式・結果が関数の入力（${key}）と一致しない`);
+  }
+  for (const [name, want] of [["考え方の段落", ADJUST_IDEA_TEXT], ["式の理由の段落", ADJUST_REASON_TEXT], ["目安の断り書き", ADJUST_CAVEAT_TEXT], ["早見表の説明", ADJUST_CHART_INTRO_TEXT], ["検算の段落", adjustCheckText(ex)]]) {
+    if (!vis.includes(want)) fail(`${rel}: ${name}が定義した文と一致しない`);
+  }
+  const main = elementInner(html, "main");
+  for (const [path, label] of [[GAUGE_GUIDE_PATH, "/gauge/"], [SWATCH_GUIDE_PATH, "/swatch/"], [SHAPING_GUIDE_PATH, "/shaping/"], [NEEDLE_GUIDE_PATH, "/needles/"], [LENGTH_GUIDE_PATH, "/length/"], ["/", "トップ"]]) {
     if (!main.includes(`href="${BASE_PATH}${path}"`)) fail(`${rel}: 本文（main）に ${label} への導線が無い（フッター・ヘッダーのリンクだけでは足りない）`);
   }
 }
@@ -1130,6 +1237,9 @@ function checkTopPage(rel, html) {
   }
   if (!elementInner(html, "main").includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) {
     fail(`${rel}: 本文（main）に /swatch/ への導線（href="${BASE_PATH}${SWATCH_GUIDE_PATH}"）が無い（フッターのリンクだけでは足りない）`);
+  }
+  if (!elementInner(html, "main").includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) {
+    fail(`${rel}: 本文（main）に /gauge-adjust/ への導線（href="${BASE_PATH}${ADJUST_GUIDE_PATH}"）が無い（フッターのリンクだけでは足りない）`);
   }
 }
 
@@ -1197,6 +1307,7 @@ function checkNeedlesPage(rel, html) {
   const main = elementInner(html, "main");
   if (!main.includes(`href="${BASE_PATH}${GAUGE_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge/ への導線が無い`);
   if (!main.includes(`href="${BASE_PATH}${SWATCH_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /swatch/ への導線が無い`);
+  if (!main.includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) fail(`${rel}: 本文（main）に /gauge-adjust/ への導線が無い`);
   if (!main.includes(`href="${BASE_PATH}/"`)) fail(`${rel}: 本文（main）にトップへの導線が無い`);
 }
 
@@ -1224,6 +1335,7 @@ function main() {
   if (!locs.includes(SHAPING_URL)) fail(`sitemap.xml: ${SHAPING_URL} が無い`);
   if (!locs.includes(NEEDLES_URL)) fail(`sitemap.xml: ${NEEDLES_URL} が無い`);
   if (!locs.includes(LENGTH_URL)) fail(`sitemap.xml: ${LENGTH_URL} が無い`);
+  if (!locs.includes(ADJUST_URL)) fail(`sitemap.xml: ${ADJUST_URL} が無い`);
   if (new Set(locs).size !== locs.length) fail("sitemap.xml: URL が重複している");
 
   for (const rel of files) {
@@ -1231,16 +1343,21 @@ function main() {
     checkCommon(rel, html);
     // 寸法の式（「…÷…×10＝…cm」）は目数の式の検査から外しているので、どのページに書かれても別実装で検算する
     for (const e of findLengthEquationErrors(visibleText(html)).errors) fail(`${rel}: 寸法の式の誤り: ${e}`);
+    // 換算の式（「…×…÷…＝…」）も、どのページに書かれても別実装で検算する
+    for (const e of findAdjustEquationErrors(visibleText(html)).errors) fail(`${rel}: 換算の式の誤り: ${e}`);
     if (!/(^|[\\/])404(\.html|[\\/]index\.html)$/.test(rel) && !elementInner(html, "footer").includes(`href="${BASE_PATH}${NEEDLE_GUIDE_PATH}"`)) {
       fail(`${rel}: フッター（footer）に /needles/ への導線が無い`);
     }
     if (!/(^|[\\/])404(\.html|[\\/]index\.html)$/.test(rel) && !elementInner(html, "footer").includes(`href="${BASE_PATH}${LENGTH_GUIDE_PATH}"`)) {
       fail(`${rel}: フッター（footer）に /length/ への導線が無い`);
     }
+    if (!/(^|[\\/])404(\.html|[\\/]index\.html)$/.test(rel) && !elementInner(html, "footer").includes(`href="${BASE_PATH}${ADJUST_GUIDE_PATH}"`)) {
+      fail(`${rel}: フッター（footer）に /gauge-adjust/ への導線が無い`);
+    }
     checkNoPaidTerms(rel, html);
     checkPhraseBoundaries(rel, html);
     const flat = flattenBody(html);
-    if (checkCoreWordInvariant(rel, html, flat) === 0 && /(^|\/)(swatch|gauge|shaping|needles|length)\//.test(rel)) fail(`${rel}: 核語の塊（nowrap core）が 1 つも無い`);
+    if (checkCoreWordInvariant(rel, html, flat) === 0 && /(^|\/)(swatch|gauge|shaping|needles|length|gauge-adjust)\//.test(rel)) fail(`${rel}: 核語の塊（nowrap core）が 1 つも無い`);
     checkFlexChildren(rel, flat.root, FLEX_SELECTORS);
     for (const t of flat.inlineFlex) fail(`${rel}: インライン style の display が flex/grid 系（検査が追えない。class と CSS の規則にすること）: ${t}`);
   }
@@ -1278,6 +1395,9 @@ function main() {
   const length = byUrl.get(LENGTH_URL);
   if (length) checkLengthPage(length, readFileSync(join(OUT_DIR, length), "utf8"));
   else fail(`${LENGTH_URL} のページが out/ に無い`);
+  const adjust = byUrl.get(ADJUST_URL);
+  if (adjust) checkAdjustPage(adjust, readFileSync(join(OUT_DIR, adjust), "utf8"));
+  else fail(`${ADJUST_URL} のページが out/ に無い`);
   const top = byUrl.get(SITE_URL);
   if (top) checkTopPage(top, readFileSync(join(OUT_DIR, top), "utf8"));
   else fail("トップの index.html が無い");

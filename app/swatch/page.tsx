@@ -11,6 +11,7 @@ import { SITE_URL } from "../config";
 import { absoluteUrl, pageMetadata } from "../seo";
 import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 import {
   SWATCH_GUIDE_PATH,
   buildSwatchExample,
@@ -202,6 +203,11 @@ export default function SwatchGuide() {
             <p className="faq__more">
               <Link href={LENGTH_GUIDE_PATH}>
                 <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={ADJUST_GUIDE_PATH}>
+                <Words text="ゲージが違うときの目数の換算方法（編み図の目数を自分のゲージに合わせる）" />
               </Link>
             </p>
           </div>

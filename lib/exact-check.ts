@@ -138,3 +138,41 @@ export function exactLengthForCount(perText: string, countText: string): { tenth
   const digit = tenthsInt % 10n;
   return { tenths: digit === 0n ? String(whole) : `${whole}.${digit}`, isTenth: (num * 10n) % den === 0n };
 }
+
+// ---------------------------------------------------------------------------
+// /gauge-adjust/ の検査用: 編み図の目数 count を、指定 pattern（10cm あたり）から自分 mine（10cm あたり）へ換算した値
+//   count × mine ÷ pattern（grading.ts の分数演算とコードを共有しない、10 進文字列の BigInt 演算）
+// ---------------------------------------------------------------------------
+
+/** count × mine ÷ pattern。pattern・count が解釈できない、pattern が 0 のときは null。 */
+function ratAdjust(countText: string, mineText: string, patternText: string): Rat | null {
+  const c = parseDecimal(countText);
+  const m = parseDecimal(mineText);
+  const p = parseDecimal(patternText);
+  if (c === null || m === null || p === null || p.int === 0n) return null;
+  // 値 = (c.int × m.int × 10^p.scale) ÷ (p.int × 10^(c.scale + m.scale))
+  return { num: c.int * m.int * pow10(p.scale), den: p.int * pow10(c.scale + m.scale) };
+}
+
+/** 換算の表示値 valueText（小数点以下 d 桁）が、厳密な値に対して何か（exact / rounded / wrong）。 */
+export function matchAdjustDisplay(countText: string, mineText: string, patternText: string, valueText: string): DisplayMatch | null {
+  return matchDisplay(ratAdjust(countText, mineText, patternText), valueText);
+}
+
+/** 換算した値を四捨五入した整数（10 進文字列）と、割り切れて整数になるか。 */
+export function exactAdjustInteger(
+  countText: string,
+  mineText: string,
+  patternText: string,
+): { integer: string; isInteger: boolean } | null {
+  const r = ratAdjust(countText, mineText, patternText);
+  if (r === null) return null;
+  return { integer: String(divRound(r.num, r.den)), isInteger: r.num % r.den === 0n };
+}
+
+/** 換算した値が小数第 digits 位までで過不足なく表せるか（途中値を「＝」で言い切ってよいか）。 */
+export function adjustIsExactWithin(countText: string, mineText: string, patternText: string, digits: number): boolean | null {
+  const r = ratAdjust(countText, mineText, patternText);
+  if (r === null) return null;
+  return (r.num * pow10(digits)) % r.den === 0n;
+}

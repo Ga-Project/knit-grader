@@ -30,6 +30,7 @@ import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
 import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 import { QuickChart } from "./QuickChart";
 
 const PAGE_NAME = "ゲージから目数・段数を出す方法";
@@ -191,6 +192,11 @@ export default function GaugeGuide() {
             <p className="faq__more">
               <Link href={LENGTH_GUIDE_PATH}>
                 <Words text="目数・段数から仕上がり寸法を出す方法（目数・段数から寸法へ）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={ADJUST_GUIDE_PATH}>
+                <Words text="ゲージが違うときの目数の換算方法（編み図の目数を自分のゲージに合わせる）" />
               </Link>
             </p>
           </div>

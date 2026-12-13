@@ -25,6 +25,7 @@ import {
 } from "@/lib/needle-guide";
 import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 import {
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
@@ -185,6 +186,11 @@ export default function NeedleGuide() {
             <p className="faq__more">
               <Link href={GAUGE_GUIDE_PATH}>
                 <Words text="ゲージから目数・段数を出す方法" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={ADJUST_GUIDE_PATH}>
+                <Words text="ゲージが違うときの目数の換算方法（編み図の目数を自分のゲージに合わせる）" />
               </Link>
             </p>
           </div>

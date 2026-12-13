@@ -33,6 +33,7 @@ import { GAUGE_GUIDE_PATH } from "@/lib/gauge-guide";
 import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 import { LengthChart } from "./LengthChart";
 
 const PAGE_NAME = "目数・段数から仕上がり寸法を出す方法";
@@ -189,6 +190,11 @@ export default function LengthGuide() {
             <p className="faq__more">
               <Link href={NEEDLE_GUIDE_PATH}>
                 <Words text="棒針・かぎ針の号数対応表（号数とミリ数）" />
+              </Link>
+            </p>
+            <p className="faq__more">
+              <Link href={ADJUST_GUIDE_PATH}>
+                <Words text="ゲージが違うときの目数の換算方法（編み図の目数を自分のゲージに合わせる）" />
               </Link>
             </p>
           </div>

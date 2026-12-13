@@ -9,6 +9,7 @@ import { SWATCH_GUIDE_PATH } from "@/lib/swatch-guide";
 import { SHAPING_GUIDE_PATH } from "@/lib/shaping-guide";
 import { NEEDLE_GUIDE_PATH } from "@/lib/needle-guide";
 import { LENGTH_GUIDE_PATH } from "@/lib/length-guide";
+import { ADJUST_GUIDE_PATH } from "@/lib/adjust-guide";
 
 export function SiteHeader() {
   return (
@@ -29,7 +30,7 @@ export function SiteHeader() {
 
 interface SiteFooterProps {
   /** 表示中のページ。そのページへのリンクに aria-current="page" を付ける。 */
-  current?: "gauge" | "swatch" | "shaping" | "needles" | "length" | "privacy";
+  current?: "gauge" | "swatch" | "shaping" | "needles" | "length" | "gauge-adjust" | "privacy";
 }
 
 export function SiteFooter({ current }: SiteFooterProps = {}) {
@@ -81,6 +82,14 @@ export function SiteFooter({ current }: SiteFooterProps = {}) {
               aria-current={current === "length" ? "page" : undefined}
             >
               <Words text="目数・段数から仕上がり寸法を出す方法" />
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={ADJUST_GUIDE_PATH}
+              aria-current={current === "gauge-adjust" ? "page" : undefined}
+            >
+              <Words text="ゲージが違うときの目数の換算方法" />
             </Link>
           </li>
           <li>
